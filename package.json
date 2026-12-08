@@ -4,6 +4,29 @@
   "private": true,
   "description": "ESLint 9 rule for React Native apps: every Pressable or Touchable* says what it is to screen readers (accessibilityRole or role), or is marked accessible={false}.",
   "type": "module",
+  "main": "index.cjs",
+  "exports": {
+    ".": "./index.cjs",
+    "./rules/pressable-role": "./rules/pressable-role.cjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.cjs",
+    "rules"
+  ],
+  "keywords": [
+    "eslint",
+    "eslintplugin",
+    "react-native",
+    "accessibility",
+    "a11y"
+  ],
+  "engines": {
+    "node": ">=18.18"
+  },
+  "peerDependencies": {
+    "eslint": ">=9"
+  },
   "scripts": {
     "test": "vitest run",
     "coverage": "vitest run --coverage"

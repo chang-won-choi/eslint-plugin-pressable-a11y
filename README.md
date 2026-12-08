@@ -26,6 +26,20 @@ module.exports = defineConfig([
 ]);
 ```
 
+## Use it as a plugin (outside the studio)
+
+`index.cjs` is an ordinary ESLint 9 plugin with a recommended flat config, so the package can stand on its own if it is ever released:
+
+```js
+const rnA11y = require('@studio/rn-a11y');
+
+module.exports = [
+  rnA11y.configs.recommended, // rn-a11y/pressable-role: 'error' on .jsx and .tsx
+];
+```
+
+TypeScript files still need the app's own TypeScript parser in an earlier config entry.
+
 ## Develop
 
 ```bash

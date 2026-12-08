@@ -1,0 +1,50 @@
+import { createRequire } from 'node:module'
+import { Linter } from 'eslint'
+import { describe, expect, it } from 'vitest'
+
+const require = createRequire(import.meta.url)
+const plugin = require('../index.cjs')
+const rule = require('../rules/pressable-role.cjs')
+const { version } = require('../package.json')
+
+/** Lint one snippet as a .jsx file under the given flat config and return the rule ids that fired. */
+function ruleIds(config, code) {
+  const linter = new Linter({ configType: 'flat' })
+  const languageOptions = { parserOptions: { ecmaFeatures: { jsx: true } } }
+  return linter
+    .verify(code, [{ languageOptions }, ...config], { filename: 'src/Screen.jsx' })
+    .map((message) => message.ruleId)
+}
+
+describe('plugin entry', () => {
+  it('exposes the rule under its short name, with the package name and version', () => {
+    // Arrange / Act / Assert
+    expect(plugin.rules['pressable-role']).toBe(rule)
+    expect(plugin.meta).toEqual({ name: '@studio/rn-a11y', version })
+  })
+
+  it('recommended config reports a Pressable with no role as an error', () => {
+    // Arrange
+    const code = 'const a = <Pressable onPress={go} />'
+
+    // Act
+    const ids = ruleIds([plugin.configs.recommended], code)
+
+    // Assert
+    expect(ids).toEqual(['rn-a11y/pressable-role'])
+    expect(plugin.configs.recommended.rules['rn-a11y/pressable-role']).toBe('error')
+  })
+
+  it('recommended config stays quiet when the role is there', () => {
+    // Arrange
+    const code = 'const a = <Pressable accessibilityRole="button" onPress={go} />'
+
+    // Act / Assert
+    expect(ruleIds([plugin.configs.recommended], code)).toEqual([])
+  })
+
+  it('recommended config registers the plugin under the same prefix its rules use', () => {
+    // Arrange / Act / Assert
+    expect(plugin.configs.recommended.plugins['rn-a11y']).toBe(plugin)
+  })
+})
