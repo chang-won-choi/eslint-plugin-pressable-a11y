@@ -20,7 +20,7 @@ describe('plugin entry', () => {
   it('exposes the rule under its short name, with the package name and version', () => {
     // Arrange / Act / Assert
     expect(plugin.rules['pressable-role']).toBe(rule)
-    expect(plugin.meta).toEqual({ name: '@studio/rn-a11y', version })
+    expect(plugin.meta).toEqual({ name: 'eslint-plugin-pressable-a11y', version })
   })
 
   it('recommended config reports a Pressable with no role as an error', () => {
@@ -31,8 +31,8 @@ describe('plugin entry', () => {
     const ids = ruleIds([plugin.configs.recommended], code)
 
     // Assert
-    expect(ids).toEqual(['rn-a11y/pressable-role'])
-    expect(plugin.configs.recommended.rules['rn-a11y/pressable-role']).toBe('error')
+    expect(ids).toEqual(['pressable-a11y/pressable-role'])
+    expect(plugin.configs.recommended.rules['pressable-a11y/pressable-role']).toBe('error')
   })
 
   it('recommended config stays quiet when the role is there', () => {
@@ -45,6 +45,6 @@ describe('plugin entry', () => {
 
   it('recommended config registers the plugin under the same prefix its rules use', () => {
     // Arrange / Act / Assert
-    expect(plugin.configs.recommended.plugins['rn-a11y']).toBe(plugin)
+    expect(plugin.configs.recommended.plugins['pressable-a11y']).toBe(plugin)
   })
 })

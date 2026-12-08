@@ -1,7 +1,13 @@
 {
-  "name": "@studio/rn-a11y",
+  "name": "eslint-plugin-pressable-a11y",
   "version": "0.1.0",
-  "private": true,
+  "license": "MIT",
+  "author": "Chang Won Choi",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chang-won-choi/eslint-plugin-pressable-a11y.git"
+  },
+  "homepage": "https://github.com/chang-won-choi/eslint-plugin-pressable-a11y#readme",
   "description": "ESLint 9 rule for React Native apps: every Pressable or Touchable* says what it is to screen readers (accessibilityRole or role), or is marked accessible={false}.",
   "type": "module",
   "main": "index.cjs",

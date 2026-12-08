@@ -24,7 +24,8 @@ afterEach(() => {
   for (const dir of apps.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-describe('sync-into with rn-a11y', () => {
+// Only inside the studio: the published copy of this package has no sync-into script next to it.
+describe.skipIf(!existsSync(SYNC))('sync-into with rn-a11y', () => {
   it('vendors the rule into an app that opts in, with the do-not-edit header, and it still lints', () => {
     // Arrange
     const app = makeApp({ studio: { packages: ['rn-a11y'] } })
