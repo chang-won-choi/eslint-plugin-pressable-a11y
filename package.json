@@ -1,0 +1,16 @@
+{
+  "name": "@studio/rn-a11y",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ESLint 9 rule for React Native apps: every Pressable or Touchable* says what it is to screen readers (accessibilityRole or role), or is marked accessible={false}.",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.1",
+    "eslint": "^9.0.0",
+    "vitest": "^5.1.1"
+  }
+}
