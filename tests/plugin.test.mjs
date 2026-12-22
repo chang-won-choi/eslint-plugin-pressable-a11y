@@ -47,4 +47,18 @@ describe('plugin entry', () => {
     // Arrange / Act / Assert
     expect(plugin.configs.recommended.plugins['pressable-a11y']).toBe(plugin)
   })
+
+  it('loads via ESM import and lints with its recommended config', async () => {
+    // Act
+    const { default: esmPlugin } = await import('../index.cjs')
+
+    // Assert
+    expect(esmPlugin.meta).toEqual({ name: 'eslint-plugin-pressable-a11y', version })
+    expect(ruleIds([esmPlugin.configs.recommended], 'const a = <Pressable onPress={go} />')).toEqual([
+      'pressable-a11y/pressable-role',
+    ])
+    expect(ruleIds([esmPlugin.configs.recommended], 'const a = <Pressable accessibilityRole="button" onPress={go} />')).toEqual(
+      [],
+    )
+  })
 })

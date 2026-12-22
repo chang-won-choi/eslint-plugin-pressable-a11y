@@ -1,7 +1,8 @@
 # eslint-plugin-pressable-a11y
 
-An ESLint 9 rule for React Native: every `Pressable`, `TouchableOpacity`, `TouchableHighlight` and
-`TouchableWithoutFeedback` must say what it is to screen readers with `accessibilityRole` (or `role`).
+An ESLint 9 rule for React Native: every `Pressable`, `TouchableOpacity`, `TouchableHighlight`,
+`TouchableWithoutFeedback` and `TouchableNativeFeedback` must say what it is to screen readers with
+`accessibilityRole` (or `role`).
 
 Without a role, VoiceOver and TalkBack read the text inside a pressable but never say "button". People
 using a screen reader then have no way to know it can be tapped.

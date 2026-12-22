@@ -10,7 +10,13 @@
  * Static checks can't see whether a chip's selected state or a busy state is set; tests cover those.
  */
 
-const PRESSABLES = ['Pressable', 'TouchableOpacity', 'TouchableHighlight', 'TouchableWithoutFeedback']
+const PRESSABLES = [
+  'Pressable',
+  'TouchableOpacity',
+  'TouchableHighlight',
+  'TouchableWithoutFeedback',
+  'TouchableNativeFeedback',
+]
 const ROLE_PROPS = new Set(['accessibilityRole', 'role'])
 
 /** "Pressable" or "RN.Pressable"; null for names this rule never matches (namespaces like svg:path). */
@@ -36,6 +42,22 @@ function markedNotAccessible(attribute) {
   )
 }
 
+/** True when accessibilityRole / role carries a non-empty value (not "", null, false, or undefined). */
+function hasRoleValue(attribute) {
+  const value = attribute.value
+  if (!value) return false
+  if (value.type === 'Literal') return typeof value.value === 'string' && value.value.trim().length > 0
+  if (value.type !== 'JSXExpressionContainer') return false
+  const expr = value.expression
+  if (expr.type === 'JSXEmptyExpression') return false
+  if (expr.type === 'Literal') return typeof expr.value === 'string' && expr.value.trim().length > 0
+  if (expr.type === 'Identifier' && expr.name === 'undefined') return false
+  if (expr.type === 'TemplateLiteral' && expr.expressions.length === 0) {
+    return (expr.quasis[0]?.value.cooked ?? '').trim().length > 0
+  }
+  return true
+}
+
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
   meta: {
@@ -59,11 +81,11 @@ module.exports = {
     return {
       JSXOpeningElement(node) {
         const name = elementName(node.name)
-        if (!name || !watched.has(baseName(name))) return
+        if (!name || (!watched.has(name) && !watched.has(baseName(name)))) return
         for (const attribute of node.attributes) {
           if (attribute.type === 'JSXSpreadAttribute') return
           const prop = attribute.name.name
-          if (ROLE_PROPS.has(prop)) return
+          if (ROLE_PROPS.has(prop) && hasRoleValue(attribute)) return
           if (prop === 'accessible' && markedNotAccessible(attribute)) return
         }
         context.report({ node, messageId: 'missingRole', data: { name } })

@@ -4,10 +4,11 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { Linter } from 'eslint'
 import { afterEach, describe, expect, it } from 'vitest'
 
-const SYNC = new URL('../../../scripts/sync-into.mjs', import.meta.url).pathname
+const SYNC = fileURLToPath(new URL('../../../scripts/sync-into.mjs', import.meta.url))
 const VENDORED = 'src/vendor/studio/rn-a11y/pressable-role.cjs'
 const apps = []
 
