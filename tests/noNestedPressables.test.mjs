@@ -6,6 +6,8 @@ const nested = (name = 'Pressable', parent = 'Pressable') => ({ messageId: 'nest
 
 jsxTester().run('no-nested-pressables', rule, {
   valid: [
+    { name: 'an inner hidden on iOS, which is all this rule is about', code: '<Pressable onPress={open}><Pressable accessibilityElementsHidden onPress={like} /></Pressable>' },
+    { name: 'an inner inside a view hidden on iOS', code: '<Pressable onPress={open}><View accessibilityElementsHidden><Pressable onPress={like} /></View></Pressable>' },
     { name: 'side by side', code: '<View><Pressable onPress={open} /><Pressable onPress={like} /></View>' },
     { name: 'an outer that is not a control', code: '<Pressable accessible={false} onPress={close}><Pressable onPress={like} /></Pressable>' },
     { name: 'an inner that is not a control', code: '<Pressable onPress={open}><Pressable accessible={false} onPress={like} /></Pressable>' },
@@ -31,6 +33,8 @@ jsxTester().run('no-nested-pressables', rule, {
     { name: 'a component the rule was not asked to check', code: '<Card onPress={open}><Pressable onPress={like} /></Card>' },
   ],
   invalid: [
+    { name: 'an inner hidden on Android only', code: '<Pressable onPress={open}><Pressable importantForAccessibility="no-hide-descendants" onPress={like} /></Pressable>', errors: [nested()] },
+    { name: 'one per row of a list that may be missing', code: '<Pressable>{tags?.map((t) => <Pressable key={t} onPress={t.go} />)}</Pressable>', errors: [nested()] },
     { name: 'a file only iOS uses', filename: 'Card.ios.jsx', code: '<Pressable onPress={open}><Pressable onPress={like} /></Pressable>', errors: [nested()] },
     { name: 'a heart on a card', code: '<Pressable onPress={open}><View><Text>Title</Text><Pressable accessibilityLabel="Like" onPress={like} /></View></Pressable>', errors: [nested()] },
     { name: 'different touchables', code: '<TouchableOpacity onPress={open}><TouchableHighlight onPress={like} /></TouchableOpacity>', errors: [nested('TouchableHighlight', 'TouchableOpacity')] },

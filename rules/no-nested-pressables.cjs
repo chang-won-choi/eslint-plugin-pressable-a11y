@@ -7,7 +7,7 @@
  *
  * Left alone: an outer that is accessible={false}, that offers accessibilityActions, or that has a spread; an inner
  * that is hidden or accessible={false}; anything in between that may draw its children somewhere else, like Modal; and
- * code that never runs on iOS.
+ * files that iOS never uses.
  *
  * Options: [{ components: ['Card'] }] adds an app's own pressable wrappers to the list.
  */
@@ -33,6 +33,7 @@ const ANDROID_ONLY = 'TouchableNativeFeedback'
 const PASS_THROUGH = new Set([
   'JSXFragment',
   'JSXExpressionContainer',
+  'ChainExpression',
   'LogicalExpression',
   'ConditionalExpression',
   'ArrowFunctionExpression',
@@ -43,6 +44,9 @@ const PASS_THROUGH = new Set([
 
 const isMapCall = ({ type, callee }) =>
   type === 'CallExpression' && callee.type === 'MemberExpression' && callee.property.name === 'map'
+
+/** This rule is about iOS only, so the prop that hides on iOS is enough. */
+const isHiddenOnIos = (props) => isHidden(props) || props.values.get('accessibilityElementsHidden') === true
 
 /** The element this node is drawn inside, or null when it may end up somewhere else. */
 function parentElement(node) {
@@ -71,7 +75,7 @@ function outerElement(element, isPressable) {
 /** True when the element is surely a control of its own for screen readers. */
 function isControl(element) {
   const props = readProps(element)
-  if (props.hasSpread || isHidden(props)) return false
+  if (props.hasSpread || isHiddenOnIos(props)) return false
   return !props.nodes.has('accessible') || props.values.get('accessible') === true
 }
 
@@ -95,7 +99,8 @@ module.exports = {
     if (NOT_IOS_FILE.test(context.filename)) return {}
     return pressableVisitor(context.options[0]?.components ?? [], (elements, isPressable) => {
       for (const { node, name } of elements) {
-        if (!isPressable(name) || baseName(name) === ANDROID_ONLY || !isControl(node) || isInsideHidden(node)) continue
+        if (!isPressable(name) || baseName(name) === ANDROID_ONLY || !isControl(node)) continue
+        if (isInsideHidden(node, isHiddenOnIos)) continue
         const parent = outerElement(node, isPressable)
         if (parent) context.report({ node: node.openingElement, messageId: 'nested', data: { name, parent } })
       }

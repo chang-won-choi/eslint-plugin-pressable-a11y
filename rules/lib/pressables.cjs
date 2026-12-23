@@ -70,9 +70,9 @@ function isHidden({ values }) {
   )
 }
 
-function isInsideHidden(element) {
+function isInsideHidden(element, hides = isHidden) {
   for (let node = element.parent; node; node = node.parent) {
-    if (node.type === 'JSXElement' && isHidden(readProps(node))) return true
+    if (node.type === 'JSXElement' && hides(readProps(node))) return true
   }
   return false
 }
