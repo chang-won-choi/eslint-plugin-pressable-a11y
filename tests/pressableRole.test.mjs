@@ -18,6 +18,13 @@ const missing = (name) => ({ messageId: 'missingRole', data: { name } })
 
 tester.run('pressable-role', rule, {
   valid: [
+    { name: 'a Link that hands its link role down', code: '<Link href="/a" asChild><Pressable><Text>Go</Text></Pressable></Link>' },
+    { name: 'a trigger that hands its role down', code: '<Dialog.Trigger asChild><Pressable><Text>Go</Text></Pressable></Dialog.Trigger>' },
+    { name: 'a touchable whose asChild parent has a role', code: '<Link href="/a" asChild accessibilityRole="link"><TouchableOpacity><Text>Go</Text></TouchableOpacity></Link>' },
+    { name: 'a role on the view inside TouchableWithoutFeedback', code: `<TouchableWithoutFeedback onPress={go}>
+      <View accessibilityRole="button"><Text>Go</Text></View>
+    </TouchableWithoutFeedback>` },
+    { name: 'a spread on the view inside TouchableWithoutFeedback', code: '<TouchableWithoutFeedback onPress={go}><View {...a11y} /></TouchableWithoutFeedback>' },
     { name: 'a role', code: '<Pressable accessibilityRole="button" onPress={go} />' },
     { name: 'the newer role prop', code: '<Pressable role="button" onPress={go} />' },
     { name: 'a role from an expression', code: '<TouchableOpacity accessibilityRole={kind} />' },
@@ -68,6 +75,10 @@ tester.run('pressable-role', rule, {
     },
   ],
   invalid: [
+    { name: 'a touchable in a Link, which drops the role it is handed', code: '<Link href="/a" asChild><TouchableOpacity><Text>Go</Text></TouchableOpacity></Link>', errors: [{ messageId: 'missingRole' }] },
+    { name: 'a parent without asChild', code: '<Row role="link"><Pressable><Text>Go</Text></Pressable></Row>', errors: [{ messageId: 'missingRole' }] },
+    { name: 'no role on the view inside TouchableWithoutFeedback', code: '<TouchableWithoutFeedback onPress={go}><View><Text>Go</Text></View></TouchableWithoutFeedback>', errors: [{ messageId: 'missingRole' }] },
+    { name: 'a role on the view inside a Pressable, which keeps its own', code: '<Pressable onPress={go}><View role="button"><Text>Go</Text></View></Pressable>', errors: [{ messageId: 'missingRole' }] },
     { name: 'Pressable with no role', code: '<Pressable onPress={go}><Text>Go</Text></Pressable>', errors: [missing('Pressable')] },
     { name: 'a label is not a role', code: '<Pressable accessibilityLabel="Back" onPress={back} />', errors: [missing('Pressable')] },
     { name: 'TouchableOpacity', code: '<TouchableOpacity onPress={go} />', errors: [missing('TouchableOpacity')] },

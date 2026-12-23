@@ -5,7 +5,8 @@
  * Without accessibilityRole (or role) VoiceOver and TalkBack read the text inside but never say
  * "button", so people don't know they can tap it. A backdrop that only closes a sheet is not a control:
  * mark it accessible={false} or hide it (aria-hidden). A spread ({...props}) may carry the role, so it is
- * left alone. Renamed imports and Animated.createAnimatedComponent(Pressable) in the same file count too.
+ * left alone, and so is a pressable that gets its role from a parent with asChild. Renamed imports and
+ * Animated.createAnimatedComponent(Pressable) in the same file count too.
  *
  * Options: [{ components: ['KeyCap'] }] adds an app's own pressable wrappers to the list.
  * Static checks can't see whether a chip's selected state or a busy state is set; tests cover those.
@@ -82,6 +83,30 @@ function hasRoleValue(attribute) {
   return true
 }
 
+/** True when a role is among the attributes, or a spread that may carry one. */
+const carriesRole = ({ attributes }) =>
+  attributes.some(
+    (attribute) =>
+      attribute.type === 'JSXSpreadAttribute' || (ROLE_PROPS.has(attribute.name.name) && hasRoleValue(attribute))
+  )
+
+/**
+ * A parent with asChild hands its props to the pressable: expo-router's <Link asChild> gives it role="link". The
+ * Touchable* components drop role, so for them the parent has to show a role of its own.
+ */
+function mayGetRoleFromParent({ parent }, name) {
+  if (parent.type !== 'JSXElement') return false
+  const { openingElement } = parent
+  const isAsChild = openingElement.attributes.some((attribute) => attribute.name?.name === 'asChild')
+  return isAsChild && (!baseName(name).startsWith('Touchable') || carriesRole(openingElement))
+}
+
+/** TouchableWithoutFeedback draws nothing itself: it turns its one child into the control, and that keeps its role. */
+function mayGetRoleFromChild({ children }, name) {
+  if (baseName(name) !== 'TouchableWithoutFeedback') return false
+  return children.some((child) => child.type === 'JSXElement' && carriesRole(child.openingElement))
+}
+
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
   meta: {
@@ -114,8 +139,8 @@ module.exports = {
       },
       JSXOpeningElement(node) {
         const name = elementName(node.name)
-        if (!name || node.attributes.some((attribute) => attribute.type === 'JSXSpreadAttribute')) return
-        if (node.attributes.some((attribute) => ROLE_PROPS.has(attribute.name.name) && hasRoleValue(attribute))) return
+        if (!name || carriesRole(node)) return
+        if (mayGetRoleFromParent(node.parent, name) || mayGetRoleFromChild(node.parent, name)) return
         const props = new Map(node.attributes.map((attribute) => [attribute.name.name, staticValue(attribute)]))
         if (!isLeftOut(props)) unlabelled.push({ node, name })
       },
