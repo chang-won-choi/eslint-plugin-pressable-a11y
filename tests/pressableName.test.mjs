@@ -11,6 +11,11 @@ const empty = (name = 'Pressable') => [{ messageId: 'empty', data: { name } }]
 
 jsxTester().run('pressable-name', rule, {
   valid: [
+    { name: "an app's own component whose name says it holds more than an icon", code: '<Pressable><TextWithIcon value={v} /></Pressable>' },
+    { name: "an app's own row with an icon", code: '<Pressable><RowWithIcon item={item} /></Pressable>' },
+    { name: "an app's own label and icon", code: '<Pressable><LabelAndIcon item={item} /></Pressable>' },
+    { name: "an app's own Pressable that is given a title", code: `import { Pressable } from './ui'; <Pressable title="Save" onPress={save} />` },
+    { name: "an app's own Pressable with no children, which may name itself", code: `import { Pressable } from './ui'; <Pressable icon="save" onPress={save} />` },
     { name: 'a label', code: `${ICONS} <Pressable accessibilityLabel="Close"><Ionicons name="close" /></Pressable>` },
     { name: 'aria-label', code: `${ICONS} <Pressable aria-label="Close"><Ionicons name="close" /></Pressable>` },
     { name: 'a label from an expression', code: `${ICONS} <Pressable accessibilityLabel={t('close')}><Ionicons name="close" /></Pressable>` },
@@ -69,6 +74,16 @@ jsxTester().run('pressable-name', rule, {
     { name: 'an animated component that is not a pressable', code: `${LUCIDE} const Fade = Animated.createAnimatedComponent(View); <Fade><X /></Fade>` },
   ],
   invalid: [
+    { name: "an app's own Pressable that holds only an icon", code: `import { Pressable } from './ui'; ${LUCIDE} <Pressable><X /></Pressable>`, errors: iconOnly() },
+    { name: 'nothing inside a gesture handler Pressable', code: `import { Pressable } from 'react-native-gesture-handler'; <Pressable onPress={go} />`, errors: empty() },
+    {
+      name: 'a drawing with a gradient and a clip path',
+      code: `import Svg, { ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+        <Pressable><Svg><G clipPath="url(#a)"><Path d="M0 0" /></G><Defs>
+          <ClipPath id="a"><Rect /></ClipPath><LinearGradient id="b"><Stop offset="0" /></LinearGradient>
+        </Defs></Svg></Pressable>`,
+      errors: iconOnly(),
+    },
     { name: 'an icon from an icon set', code: `${ICONS} <Pressable accessibilityRole="button" onPress={close}><Ionicons name="close" size={24} /></Pressable>`, errors: iconOnly() },
     { name: 'a default-imported icon set', code: `import Feather from 'react-native-vector-icons/Feather'; <TouchableOpacity><Feather name="x" /></TouchableOpacity>`, errors: iconOnly('TouchableOpacity') },
     { name: 'an icon component', code: `${LUCIDE} <Pressable><X /></Pressable>`, errors: iconOnly() },

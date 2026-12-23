@@ -45,7 +45,14 @@ const ICON_PACKAGES = [
   '@fortawesome/react-native-fontawesome',
   'expo-symbols',
 ]
-const SVG_PARTS = new Set(['Svg', 'G', 'Path', 'Circle', 'Ellipse', 'Rect', 'Line', 'Polygon', 'Polyline'])
+const SVG_PARTS = new Set([
+  ...['Svg', 'G', 'Path', 'Circle', 'Ellipse', 'Rect', 'Line', 'Polygon', 'Polyline'],
+  ...['Defs', 'ClipPath', 'Mask', 'LinearGradient', 'RadialGradient', 'Stop'],
+])
+/** Where the plain pressables come from. One imported from anywhere else is an app's own wrapper with the same name. */
+const PRESSABLE_PACKAGES = new Set(['react-native', 'react-native-gesture-handler'])
+/** CloseIcon is an icon. TextWithIcon, RowWithIcon and LabelIcon probably hold words too. */
+const isIconName = (name) => /Icon$/.test(name) && !/(With|And)Icon$|Text|Label|Title/.test(name)
 
 /**
  * What a screen reader finds inside:
@@ -131,7 +138,7 @@ function contentReader(imports) {
     }
     if (from?.imported === '*' && members.length === 1) return importedKind(from.source, members[0])
     if (name === 'Animated.Image') return PICTURE
-    return /Icon$/.test(name) && members.length === 0 && !hasProp(props, ICON_WORDS_PROP) ? PICTURE : UNKNOWN
+    return isIconName(name) && members.length === 0 && !hasProp(props, ICON_WORDS_PROP) ? PICTURE : UNKNOWN
   }
 
   function elementKind(element) {
@@ -203,8 +210,12 @@ module.exports = {
     const imports = new Map()
 
     /** An app's own wrapper may build its name from its other props, so it needs a closer look. */
+    const isOwn = (name) => {
+      const from = imports.get(name.split('.')[0])
+      return custom.has(name) || custom.has(baseName(name)) || (from && !PRESSABLE_PACKAGES.has(from.source))
+    }
     const mayNameItself = (name, node, props) =>
-      (custom.has(name) || custom.has(baseName(name))) && (node.children.length === 0 || hasProp(props, WORDS_PROP))
+      isOwn(name) && (node.children.length === 0 || hasProp(props, WORDS_PROP))
 
     return {
       ImportDeclaration({ source, specifiers }) {
