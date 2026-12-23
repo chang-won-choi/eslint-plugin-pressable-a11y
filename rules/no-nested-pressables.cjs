@@ -3,7 +3,7 @@
  * No pressable inside another pressable, or inside a view marked accessible.
  *
  * React Native makes every Pressable and Touchable* one accessibility element, and iOS never looks inside one.
- * So VoiceOver users hear the card but can't reach the heart button on it. TalkBack does reach it.
+ * So VoiceOver users hear the card but can't reach the heart button on it.
  *
  * Left alone: an outer that is accessible={false}, that offers accessibilityActions, or that has a spread; an inner
  * that is hidden or accessible={false}; anything in between that may draw its children somewhere else, like Modal; and

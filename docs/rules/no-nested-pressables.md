@@ -5,7 +5,7 @@ No pressable inside another pressable, or inside a view marked `accessible`.
 In the recommended config: **warn**.
 
 React Native makes every `Pressable` and `Touchable*` one accessibility element, and iOS does not look inside one. A
-VoiceOver user hears the card, but can't get to the heart button on it. This is about iOS: TalkBack can reach it.
+VoiceOver user hears the card, but can't get to the heart button on it. This is about iOS only.
 
 ```jsx
 <Pressable onPress={openCourse}>          // ✗ VoiceOver can't reach the heart
