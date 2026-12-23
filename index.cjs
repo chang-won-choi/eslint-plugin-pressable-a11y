@@ -21,7 +21,9 @@ const plugin = {
 
 plugin.configs.recommended = {
   name: `${PREFIX}/recommended`,
-  files: ['**/*.jsx', '**/*.tsx'],
+  files: ['**/*.js', '**/*.jsx', '**/*.tsx'],
+  // ESLint's own parser refuses JSX unless told otherwise; a TypeScript parser set elsewhere is not affected.
+  languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
   plugins: { [PREFIX]: plugin },
   rules: { [`${PREFIX}/pressable-role`]: 'error' },
 }

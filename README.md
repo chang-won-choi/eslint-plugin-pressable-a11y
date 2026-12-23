@@ -12,6 +12,7 @@ using a screen reader then have no way to know it can be tapped.
 <Pressable accessibilityRole="button" onPress={save}>    // ✓
 <Pressable role="button" onPress={save}>                 // ✓
 <Pressable accessible={false} onPress={closeSheet}>      // ✓ a backdrop is not a control
+<Pressable aria-hidden onPress={closeSheet}>             // ✓ screen readers never reach it
 <Pressable {...props}>                                   // ✓ the spread may carry the role
 ```
 
@@ -30,19 +31,24 @@ ESLint 9 with flat config is required.
 const pressableA11y = require('eslint-plugin-pressable-a11y');
 
 module.exports = [
-  // ...your other config (TypeScript files need your TypeScript parser in an earlier entry)
-  pressableA11y.configs.recommended, // pressable-a11y/pressable-role: 'error' on .jsx and .tsx
+  // ...your other config
+  pressableA11y.configs.recommended, // pressable-a11y/pressable-role: 'error' on .js, .jsx and .tsx
 ];
 ```
 
-Or wire the rule yourself:
+- **`.js` and `.jsx`** work as they are: the recommended config turns on JSX parsing.
+- **`.tsx`** needs a TypeScript parser set in another entry, for example by `typescript-eslint`.
+
+Or wire the rule yourself. ESLint does not read JSX until you ask for it, so files without a TypeScript or Babel
+parser need `parserOptions.ecmaFeatures.jsx`, or you get `Parsing error: Unexpected token <`:
 
 ```js
 const pressableA11y = require('eslint-plugin-pressable-a11y');
 
 module.exports = [
   {
-    files: ['src/**/*.tsx'],
+    files: ['src/**/*.jsx'],
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { 'pressable-a11y': pressableA11y },
     rules: { 'pressable-a11y/pressable-role': ['error', { components: ['KeyCap'] }] },
   },
@@ -51,13 +57,34 @@ module.exports = [
 
 ### Options
 
-- `components`: names of your own pressable wrappers to check as well, e.g. `['KeyCap', 'Chip']`. Member
-  names work too: `<RN.Pressable>` counts as a `Pressable`.
+- `components`: names of your own pressable wrappers to check as well, e.g. `['KeyCap', 'Chip']`.
+
+### What counts as a pressable
+
+- The five React Native components above, also as members (`<RN.Pressable>`) and under another name
+  (`import { Pressable as NativePressable }`).
+- Animated versions made in the same file: `const Fade = Animated.createAnimatedComponent(Pressable)`.
+- Anything in `components`, in all the same forms.
+
+An animated or styled pressable imported from another file is not recognised. Add its name to `components`.
+
+`RectButton`, `BorderlessButton` and `BaseButton` from `react-native-gesture-handler` are left out on purpose:
+[their docs](https://docs.swmansion.com/react-native-gesture-handler/docs/2.x/components/buttons) put the role on a
+`View` inside the button, not on the button.
+
+### What is left alone
+
+- `accessible={false}`: not a control, such as a backdrop that closes a sheet. Give screen reader users another way
+  to do the same thing.
+- `aria-hidden`, or `accessibilityElementsHidden` together with `importantForAccessibility="no-hide-descendants"`.
+  One of those two alone hides it on only iOS or only Android, so it is still reported.
+- Any spread (`{...props}`), because it may carry the role.
 
 ## What it can't check
 
 A static rule sees whether a role is there, not whether the rest is right. It can't tell whether:
 
+- the role is the right one (`none` passes),
 - a chip reports `selected`,
 - a long action reports `busy`,
 - the label reads well aloud.

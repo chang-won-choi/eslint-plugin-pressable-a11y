@@ -4,7 +4,8 @@
  *
  * Without accessibilityRole (or role) VoiceOver and TalkBack read the text inside but never say
  * "button", so people don't know they can tap it. A backdrop that only closes a sheet is not a control:
- * mark it accessible={false}. A spread ({...props}) may carry the role, so it is left alone.
+ * mark it accessible={false} or hide it (aria-hidden). A spread ({...props}) may carry the role, so it is
+ * left alone. Renamed imports and Animated.createAnimatedComponent(Pressable) in the same file count too.
  *
  * Options: [{ components: ['KeyCap'] }] adds an app's own pressable wrappers to the list.
  * Static checks can't see whether a chip's selected state or a busy state is set; tests cover those.
@@ -32,14 +33,37 @@ function elementName(node) {
 /** The last part of the name, so <RN.Pressable> counts as a Pressable. */
 const baseName = (name) => name.slice(name.lastIndexOf('.') + 1)
 
-/** accessible={false}: the element is deliberately not a control. */
-function markedNotAccessible(attribute) {
+/** What a plain attribute says: true for the bare form, the text or literal inside, undefined when it is worked out at run time. */
+function staticValue(attribute) {
   const value = attribute.value
+  if (value === null) return true
+  if (value.type === 'Literal') return value.value
+  if (value.type === 'JSXExpressionContainer' && value.expression.type === 'Literal') return value.expression.value
+  return undefined
+}
+
+/**
+ * accessible={false} says the element is deliberately not a control. aria-hidden keeps it from screen readers, and so
+ * do the two older props together; one of them alone covers only iOS or only Android.
+ */
+function isLeftOut(props) {
   return (
-    value?.type === 'JSXExpressionContainer' &&
-    value.expression.type === 'Literal' &&
-    value.expression.value === false
+    props.get('accessible') === false ||
+    props.get('aria-hidden') === true ||
+    (props.get('accessibilityElementsHidden') === true &&
+      props.get('importantForAccessibility') === 'no-hide-descendants')
   )
+}
+
+/** The component in Animated.createAnimatedComponent(Pressable), or null for any other expression. */
+function animatedSource(init) {
+  if (init?.type !== 'CallExpression') return null
+  const { callee } = init
+  const called = callee.type === 'MemberExpression' ? callee.property : callee
+  if (called.type !== 'Identifier' || called.name !== 'createAnimatedComponent') return null
+  const source = init.arguments[0]
+  if (source?.type === 'Identifier') return source.name
+  return source?.type === 'MemberExpression' && source.property.type === 'Identifier' ? source.property.name : null
 }
 
 /** True when accessibilityRole / role carries a non-empty value (not "", null, false, or undefined). */
@@ -78,17 +102,32 @@ module.exports = {
   },
   create(context) {
     const watched = new Set([...PRESSABLES, ...(context.options[0]?.components ?? [])])
+    const animated = []
+    const unlabelled = []
     return {
+      ImportSpecifier(node) {
+        if (watched.has(node.imported.name)) watched.add(node.local.name)
+      },
+      VariableDeclarator(node) {
+        const source = node.id.type === 'Identifier' ? animatedSource(node.init) : null
+        if (source) animated.push({ name: node.id.name, source })
+      },
       JSXOpeningElement(node) {
         const name = elementName(node.name)
-        if (!name || (!watched.has(name) && !watched.has(baseName(name)))) return
-        for (const attribute of node.attributes) {
-          if (attribute.type === 'JSXSpreadAttribute') return
-          const prop = attribute.name.name
-          if (ROLE_PROPS.has(prop) && hasRoleValue(attribute)) return
-          if (prop === 'accessible' && markedNotAccessible(attribute)) return
+        if (!name || node.attributes.some((attribute) => attribute.type === 'JSXSpreadAttribute')) return
+        if (node.attributes.some((attribute) => ROLE_PROPS.has(attribute.name.name) && hasRoleValue(attribute))) return
+        const props = new Map(node.attributes.map((attribute) => [attribute.name.name, staticValue(attribute)]))
+        if (!isLeftOut(props)) unlabelled.push({ node, name })
+      },
+      // A component is often used above the line that makes it, so names are matched once the file has been read.
+      'Program:exit'() {
+        const made = animated.filter(({ source }) => watched.has(source)).map(({ name }) => name)
+        const checked = new Set([...watched, ...made])
+        for (const { node, name } of unlabelled) {
+          if (checked.has(name) || checked.has(baseName(name))) {
+            context.report({ node, messageId: 'missingRole', data: { name } })
+          }
         }
-        context.report({ node, messageId: 'missingRole', data: { name } })
       },
     }
   },

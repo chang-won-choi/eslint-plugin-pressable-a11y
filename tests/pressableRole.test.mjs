@@ -26,6 +26,28 @@ tester.run('pressable-role', rule, {
     { name: 'TouchableNativeFeedback with a role', code: '<TouchableNativeFeedback accessibilityRole="button" onPress={go} />' },
     { name: 'a backdrop marked as not a control', code: '<Pressable accessible={false} onPress={close} />' },
     { name: 'props spread in, which may carry the role', code: '<Pressable {...rest} onPress={go} />' },
+    { name: 'a backdrop hidden with aria-hidden', code: '<Pressable aria-hidden tabIndex={-1} onPress={close} />' },
+    { name: 'a backdrop hidden with aria-hidden={true}', code: '<Pressable aria-hidden={true} onPress={close} />' },
+    {
+      name: 'a backdrop hidden on both iOS and Android with the older props',
+      code: `<TouchableWithoutFeedback accessibilityElementsHidden={true} importantForAccessibility='no-hide-descendants' onPress={close} />`,
+    },
+    {
+      name: 'a renamed import with a role',
+      code: `import { Pressable as NativePressable } from 'react-native'; <NativePressable accessibilityRole="button" />`,
+    },
+    {
+      name: 'an animated pressable with a role',
+      code: `const Fade = Animated.createAnimatedComponent(Pressable); <Fade role="button" onPress={go} />`,
+    },
+    {
+      name: 'an animated component that is not a pressable',
+      code: 'const Fade = Animated.createAnimatedComponent(View); <Fade onTouchEnd={go} />',
+    },
+    {
+      name: 'something else renamed',
+      code: `import { View as Pressables } from 'react-native'; <Pressables />`,
+    },
     { name: 'components the rule does not know', code: '<Button title="Go" onPress={go} />' },
     { name: 'a member name that is not a pressable', code: '<Animated.View onTouchEnd={go} />' },
     { name: 'a namespaced name', code: '<svg:Pressable onPress={go} />' },
@@ -64,6 +86,44 @@ tester.run('pressable-role', rule, {
     { name: 'accessible left on', code: '<Pressable accessible onPress={go} />', errors: [missing('Pressable')] },
     { name: 'accessible={true}', code: '<Pressable accessible={true} onPress={go} />', errors: [missing('Pressable')] },
     { name: 'dynamic accessible expression', code: '<Pressable accessible={isControl} onPress={go} />', errors: [missing('Pressable')] },
+    { name: 'aria-hidden={false}', code: '<Pressable aria-hidden={false} onPress={go} />', errors: [missing('Pressable')] },
+    { name: 'aria-hidden that depends on something', code: '<Pressable aria-hidden={busy} onPress={go} />', errors: [missing('Pressable')] },
+    {
+      name: 'hidden on iOS only: TalkBack still reads it',
+      code: '<Pressable accessibilityElementsHidden={true} onPress={go} />',
+      errors: [missing('Pressable')],
+    },
+    {
+      name: 'hidden on Android only: VoiceOver still reads it',
+      code: '<Pressable importantForAccessibility="no-hide-descendants" onPress={go} />',
+      errors: [missing('Pressable')],
+    },
+    {
+      name: 'importantForAccessibility="no", which leaves the text inside readable',
+      code: '<Pressable accessibilityElementsHidden importantForAccessibility="no" onPress={go} />',
+      errors: [missing('Pressable')],
+    },
+    {
+      name: 'a renamed import',
+      code: `import { Pressable as NativePressable } from 'react-native'; <NativePressable onPress={go} />`,
+      errors: [missing('NativePressable')],
+    },
+    {
+      name: 'an animated pressable',
+      code: 'const AnimatedPressable = Animated.createAnimatedComponent(Pressable); <AnimatedPressable onPress={go} />',
+      errors: [missing('AnimatedPressable')],
+    },
+    {
+      name: 'an animated pressable used above its declaration, made from a renamed import with the bare function',
+      code: `import { TouchableOpacity as Touch } from 'react-native'; const A = () => <Fade onPress={go} />; const Fade = createAnimatedComponent(Touch);`,
+      errors: [missing('Fade')],
+    },
+    {
+      name: 'an animated version of a component named in the options',
+      code: 'const Fade = Animated.createAnimatedComponent(UI.KeyCap); <Fade onPress={go} />',
+      options: [{ components: ['KeyCap'] }],
+      errors: [missing('Fade')],
+    },
     { name: 'a namespaced import', code: '<RN.Pressable onPress={go} />', errors: [missing('RN.Pressable')] },
     {
       name: 'an extra component named in the options',

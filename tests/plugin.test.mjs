@@ -8,11 +8,10 @@ const rule = require('../rules/pressable-role.cjs')
 const { version } = require('../package.json')
 
 /** Lint one snippet as a .jsx file under the given flat config and return the rule ids that fired. */
-function ruleIds(config, code) {
+function ruleIds(config, code, filename = 'src/Screen.jsx') {
   const linter = new Linter({ configType: 'flat' })
-  const languageOptions = { parserOptions: { ecmaFeatures: { jsx: true } } }
   return linter
-    .verify(code, [{ languageOptions }, ...config], { filename: 'src/Screen.jsx' })
+    .verify(code, config, { filename })
     .map((message) => message.ruleId)
 }
 
@@ -33,6 +32,13 @@ describe('plugin entry', () => {
     // Assert
     expect(ids).toEqual(['pressable-a11y/pressable-role'])
     expect(plugin.configs.recommended.rules['pressable-a11y/pressable-role']).toBe('error')
+  })
+
+  it('recommended config reads JSX in .js files too, with no parser set up', () => {
+    // Arrange / Act / Assert
+    expect(ruleIds([plugin.configs.recommended], 'const a = <Pressable onPress={go} />', 'src/Screen.js')).toEqual([
+      'pressable-a11y/pressable-role',
+    ])
   })
 
   it('recommended config stays quiet when the role is there', () => {
