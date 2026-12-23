@@ -1,0 +1,67 @@
+# pressable-name
+
+Every pressable has something for a screen reader to say.
+
+In the recommended config: **warn**.
+
+A pressable takes its name from `accessibilityLabel` (or `aria-label`), or else from the text inside it. One that
+holds only an icon or an image has neither, so a screen reader can say "button" but not which one.
+
+```jsx
+import { X } from 'lucide-react-native';
+
+<Pressable accessibilityRole="button" onPress={close}>   // ✗ only an icon
+  <X />
+</Pressable>
+
+<Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close}>   // ✓
+  <X />
+</Pressable>
+
+<Pressable accessibilityRole="button" onPress={close}>   // ✓ the text is the name
+  <X />
+  <Text>Close</Text>
+</Pressable>
+```
+
+A pressable with nothing inside is reported too. If it is a control, such as a color swatch, give it a label. If it is
+a backdrop, mark it `accessible={false}`.
+
+The rule has no autofix: only you know what the button does.
+
+## What it reports
+
+It reports only when everything inside is known to have no words:
+
+- layout views: `View`, `ScrollView`, `SafeAreaView`, `KeyboardAvoidingView`, `LinearGradient`, `BlurView`, and
+  fragments
+- `Image` and `ImageBackground` from `react-native` or `expo-image`, and `Animated.Image`, without `alt` or a label
+- icons from `@expo/vector-icons`, `react-native-vector-icons`, `@react-native-vector-icons/*`,
+  `lucide-react-native`, `phosphor-react-native`, `react-native-heroicons`, `react-native-feather`,
+  `@tabler/icons-react-native`, `@fortawesome/react-native-fontawesome` and `expo-symbols`
+- drawings from `react-native-svg`, and imported `.svg` files
+- any component named `Icon` or ending in `Icon`, unless it has children or is given a prop such as `label` or `title`
+
+If one state has words and the other only an icon (`{small ? <X /> : <Text>Close</Text>}`), it is reported, because the
+icon state has no name.
+
+## What is left alone
+
+- Anything that may hold text: `{children}`, a call, a component the rule doesn't know.
+- Text shown only sometimes: `<X />{label && <Text>{label}</Text>}`.
+- `accessibilityLabelledBy`, `aria-labelledby`, `accessibilityValue` and `aria-valuetext`, which may give it something
+  to say.
+- `accessible={false}`, and anything hidden from screen readers, by itself or by a view around it.
+- Any spread, on the pressable or on what is inside it.
+- A pressable in a parent with `asChild` that has a label or a spread, such as `<Link asChild accessibilityLabel="Close">`.
+
+## Options
+
+- `components`: names of your own pressable wrappers to check as well, e.g. `['KeyCap', 'Chip']`. A wrapper with no
+  children, or with a prop such as `label` or `title`, is left alone, because it may name itself.
+
+## What it can't check
+
+- Whether the label reads well, or is right.
+- Text that is only a symbol, like `<Text>✕</Text>`. It counts as text.
+- An icon that your own component hides inside: `<RoundButton icon="x" />`.

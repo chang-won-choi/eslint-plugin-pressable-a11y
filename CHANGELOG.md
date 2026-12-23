@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0
+
+Two new rules. The recommended config turns both on as **warnings**, so an update does not fail a passing project
+unless it runs ESLint with `--max-warnings`. To leave them out, set them to `'off'` after the recommended config.
+
+- [`pressable-name`](docs/rules/pressable-name.md): a pressable that holds only an icon or image, or nothing, needs
+  `accessibilityLabel` (or `aria-label`).
+- [`no-nested-pressables`](docs/rules/no-nested-pressables.md): a pressable inside another pressable, or inside a view
+  marked `accessible`, can't be reached with VoiceOver.
+
+Before release, both were run over nine React Native apps, including their earlier revisions. They reported 13 different
+pressables. Each report was read by hand, and none was a false alarm. That is a small sample, which is why they only
+warn for now.
+
+`pressable-role` has not changed.
+
 ## 0.2.0
 
 New reports (real misses in 0.1.0, so a passing project may see new errors):

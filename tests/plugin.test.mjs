@@ -1,3 +1,4 @@
+import { existsSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { Linter } from 'eslint'
 import { describe, expect, it } from 'vitest'
@@ -16,6 +17,35 @@ function ruleIds(config, code, filename = 'src/Screen.jsx') {
 }
 
 describe('plugin entry', () => {
+  it('exposes every rule file under its own name, with a docs page', () => {
+    // Arrange
+    const files = readdirSync(new URL('../rules', import.meta.url)).filter((file) => file.endsWith('.cjs'))
+    const names = files.map((file) => file.replace('.cjs', ''))
+
+    // Act / Assert
+    expect(Object.keys(plugin.rules).sort()).toEqual(names.sort())
+    for (const name of names) {
+      expect(plugin.rules[name]).toBe(require(`eslint-plugin-pressable-a11y/rules/${name}`))
+      expect(existsSync(new URL(`../docs/rules/${name}.md`, import.meta.url))).toBe(true)
+    }
+  })
+
+  it('recommended config warns, and does not fail, on the two newer rules', () => {
+    // Arrange
+    const code = `import { X } from 'lucide-react-native'
+      const a = <Pressable role="button" onPress={open}><Pressable role="button" onPress={close}><X /></Pressable></Pressable>`
+    const linter = new Linter({ configType: 'flat' })
+
+    // Act
+    const messages = linter.verify(code, [plugin.configs.recommended], { filename: 'src/Card.jsx' })
+
+    // Assert
+    expect(messages.map(({ ruleId, severity }) => [ruleId, severity]).sort()).toEqual([
+      ['pressable-a11y/no-nested-pressables', 1],
+      ['pressable-a11y/pressable-name', 1],
+    ])
+  })
+
   it('exposes the rule under its short name, with the package name and version', () => {
     // Arrange / Act / Assert
     expect(plugin.rules['pressable-role']).toBe(rule)
@@ -24,7 +54,7 @@ describe('plugin entry', () => {
 
   it('recommended config reports a Pressable with no role as an error', () => {
     // Arrange
-    const code = 'const a = <Pressable onPress={go} />'
+    const code = 'const a = <Pressable onPress={go}>Go</Pressable>'
 
     // Act
     const ids = ruleIds([plugin.configs.recommended], code)
@@ -36,14 +66,14 @@ describe('plugin entry', () => {
 
   it('recommended config reads JSX in .js files too, with no parser set up', () => {
     // Arrange / Act / Assert
-    expect(ruleIds([plugin.configs.recommended], 'const a = <Pressable onPress={go} />', 'src/Screen.js')).toEqual([
+    expect(ruleIds([plugin.configs.recommended], 'const a = <Pressable onPress={go}>Go</Pressable>', 'src/Screen.js')).toEqual([
       'pressable-a11y/pressable-role',
     ])
   })
 
   it('recommended config stays quiet when the role is there', () => {
     // Arrange
-    const code = 'const a = <Pressable accessibilityRole="button" onPress={go} />'
+    const code = 'const a = <Pressable accessibilityRole="button" onPress={go}>Go</Pressable>'
 
     // Act / Assert
     expect(ruleIds([plugin.configs.recommended], code)).toEqual([])
@@ -60,11 +90,10 @@ describe('plugin entry', () => {
 
     // Assert
     expect(esmPlugin.meta).toEqual({ name: 'eslint-plugin-pressable-a11y', version })
-    expect(ruleIds([esmPlugin.configs.recommended], 'const a = <Pressable onPress={go} />')).toEqual([
+    expect(ruleIds([esmPlugin.configs.recommended], 'const a = <Pressable onPress={go}>Go</Pressable>')).toEqual([
       'pressable-a11y/pressable-role',
     ])
-    expect(ruleIds([esmPlugin.configs.recommended], 'const a = <Pressable accessibilityRole="button" onPress={go} />')).toEqual(
-      [],
-    )
+    const withRole = 'const a = <Pressable accessibilityRole="button" onPress={go}>Go</Pressable>'
+    expect(ruleIds([esmPlugin.configs.recommended], withRole)).toEqual([])
   })
 })

@@ -1,20 +1,25 @@
 # eslint-plugin-pressable-a11y
 
-An ESLint rule for React Native: every `Pressable`, `TouchableOpacity`, `TouchableHighlight`,
-`TouchableWithoutFeedback` and `TouchableNativeFeedback` must say what it is to screen readers with
-`accessibilityRole` (or `role`).
+ESLint rules for React Native that find pressables a screen reader user can't understand or reach. They check
+`Pressable`, `TouchableOpacity`, `TouchableHighlight`, `TouchableWithoutFeedback` and `TouchableNativeFeedback`.
 
-Without a role, VoiceOver and TalkBack read the text inside a pressable but never say "button". People
-using a screen reader then have no way to know it can be tapped.
+| Rule | What it asks | Recommended |
+| --- | --- | --- |
+| [`pressable-role`](docs/rules/pressable-role.md) | Every pressable has `accessibilityRole` (or `role`), so it is announced as a button, link or tab. | error |
+| [`pressable-name`](docs/rules/pressable-name.md) | A pressable with only an icon or image has `accessibilityLabel` (or `aria-label`). | warn |
+| [`no-nested-pressables`](docs/rules/no-nested-pressables.md) | No pressable inside another one, where VoiceOver can't reach it. | warn |
 
 ```jsx
-<Pressable onPress={save}>                               // ✗ pressable-a11y/pressable-role
-<Pressable accessibilityRole="button" onPress={save}>    // ✓
-<Pressable role="button" onPress={save}>                 // ✓
-<Pressable accessible={false} onPress={closeSheet}>      // ✓ a backdrop is not a control
-<Pressable aria-hidden onPress={closeSheet}>             // ✓ screen readers never reach it
-<Pressable {...props}>                                   // ✓ the spread may carry the role
+<Pressable onPress={save}><Text>Save</Text></Pressable>              // ✗ pressable-role
+<Pressable role="button" onPress={close}><CloseIcon /></Pressable>   // ✗ pressable-name
+
+<Pressable role="button" onPress={openCard}>
+  <Text>Sunset walk</Text>
+  <Pressable role="button" onPress={like}><Text>Like</Text></Pressable>   // ✗ no-nested-pressables
+</Pressable>
 ```
+
+When a rule can't tell, it says nothing: a spread, `{children}`, or a component it doesn't know is left alone.
 
 ## Install
 
@@ -32,14 +37,14 @@ const pressableA11y = require('eslint-plugin-pressable-a11y');
 
 module.exports = [
   // ...your other config
-  pressableA11y.configs.recommended, // pressable-a11y/pressable-role: 'error' on .js, .jsx and .tsx
+  pressableA11y.configs.recommended, // all three rules, on .js, .jsx and .tsx
 ];
 ```
 
 - **`.js` and `.jsx`** work as they are: the recommended config turns on JSX parsing.
 - **`.tsx`** needs a TypeScript parser set in another entry, for example by `typescript-eslint`.
 
-Or wire the rule yourself. ESLint does not read JSX until you ask for it, so files without a TypeScript or Babel
+Or set the rules yourself. ESLint does not read JSX until you ask for it, so files without a TypeScript or Babel
 parser need `parserOptions.ecmaFeatures.jsx`, or you get `Parsing error: Unexpected token <`:
 
 ```js
@@ -50,12 +55,18 @@ module.exports = [
     files: ['src/**/*.jsx'],
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { 'pressable-a11y': pressableA11y },
-    rules: { 'pressable-a11y/pressable-role': ['error', { components: ['KeyCap'] }] },
+    rules: {
+      'pressable-a11y/pressable-role': ['error', { components: ['KeyCap'] }],
+      'pressable-a11y/pressable-name': 'error',
+      'pressable-a11y/no-nested-pressables': 'error',
+    },
   },
 ];
 ```
 
 ### Options
+
+All three rules take the same option:
 
 - `components`: names of your own pressable wrappers to check as well, e.g. `['KeyCap', 'Chip']`.
 
@@ -72,17 +83,9 @@ An animated or styled pressable imported from another file is not recognised. Ad
 [their docs](https://docs.swmansion.com/react-native-gesture-handler/docs/2.x/components/buttons) put the role on a
 `View` inside the button, not on the button.
 
-### What is left alone
-
-- `accessible={false}`: not a control, such as a backdrop that closes a sheet. Give screen reader users another way
-  to do the same thing.
-- `aria-hidden`, or `accessibilityElementsHidden` together with `importantForAccessibility="no-hide-descendants"`.
-  One of those two alone hides it on only iOS or only Android, so it is still reported.
-- Any spread (`{...props}`), because it may carry the role.
-
 ## What it can't check
 
-A static rule sees whether a role is there, not whether the rest is right. It can't tell whether:
+A static rule sees whether a role or a name is there, not whether it is right. It can't tell whether:
 
 - the role is the right one (`none` passes),
 - a chip reports `selected`,
@@ -99,9 +102,6 @@ npm install
 npm test
 npm run coverage
 ```
-
-Inside the studio monorepo this package also lives at `packages/rn-a11y`, and `scripts/sync-into.mjs` vendors
-the rule file into apps that ask for it. That round-trip test is skipped when the script isn't present.
 
 ## License
 

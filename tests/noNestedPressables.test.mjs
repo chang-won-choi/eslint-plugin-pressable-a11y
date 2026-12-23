@@ -25,9 +25,13 @@ jsxTester().run('no-nested-pressables', rule, {
     { name: 'a view that is not accessible', code: '<View><Pressable onPress={like} /></View>' },
     { name: 'a view that is said not to be accessible', code: '<View accessible={false}><Pressable onPress={like} /></View>' },
     { name: 'a namespaced parent', code: '<svg:Pressable><Pressable onPress={like} /></svg:Pressable>' },
+    { name: 'a file only Android uses', filename: 'Card.android.jsx', code: '<Pressable onPress={open}><Pressable onPress={like} /></Pressable>' },
+    { name: 'a file only the web uses', filename: 'Card.web.jsx', code: '<Pressable onPress={open}><Pressable onPress={like} /></Pressable>' },
+    { name: 'a touchable only Android has', code: '<TouchableNativeFeedback onPress={open}><View><Pressable onPress={like} /></View></TouchableNativeFeedback>' },
     { name: 'a component the rule was not asked to check', code: '<Card onPress={open}><Pressable onPress={like} /></Card>' },
   ],
   invalid: [
+    { name: 'a file only iOS uses', filename: 'Card.ios.jsx', code: '<Pressable onPress={open}><Pressable onPress={like} /></Pressable>', errors: [nested()] },
     { name: 'a heart on a card', code: '<Pressable onPress={open}><View><Text>Title</Text><Pressable accessibilityLabel="Like" onPress={like} /></View></Pressable>', errors: [nested()] },
     { name: 'different touchables', code: '<TouchableOpacity onPress={open}><TouchableHighlight onPress={like} /></TouchableOpacity>', errors: [nested('TouchableHighlight', 'TouchableOpacity')] },
     { name: 'the tap-away wrapper round a form', code: '<TouchableWithoutFeedback onPress={Keyboard.dismiss}><View><Pressable onPress={send} /></View></TouchableWithoutFeedback>', errors: [nested('Pressable', 'TouchableWithoutFeedback')] },

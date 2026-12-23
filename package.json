@@ -1,6 +1,6 @@
 {
   "name": "eslint-plugin-pressable-a11y",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "author": "Chang Won Choi",
   "repository": {
@@ -8,11 +8,13 @@
     "url": "git+https://github.com/chang-won-choi/eslint-plugin-pressable-a11y.git"
   },
   "homepage": "https://github.com/chang-won-choi/eslint-plugin-pressable-a11y#readme",
-  "description": "ESLint rule for React Native apps: every Pressable or Touchable* says what it is to screen readers (accessibilityRole or role), or is marked accessible={false}.",
+  "description": "ESLint rules for React Native apps: every Pressable or Touchable* has a role and a name for screen readers, and none sits inside another, where VoiceOver cannot reach it.",
   "type": "module",
   "main": "index.cjs",
   "exports": {
     ".": "./index.cjs",
+    "./rules/no-nested-pressables": "./rules/no-nested-pressables.cjs",
+    "./rules/pressable-name": "./rules/pressable-name.cjs",
     "./rules/pressable-role": "./rules/pressable-role.cjs",
     "./package.json": "./package.json"
   },

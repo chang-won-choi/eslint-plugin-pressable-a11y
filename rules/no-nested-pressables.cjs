@@ -6,7 +6,8 @@
  * So VoiceOver users hear the card but can't reach the heart button on it. TalkBack does reach it.
  *
  * Left alone: an outer that is accessible={false}, that offers accessibilityActions, or that has a spread; an inner
- * that is hidden or accessible={false}; and anything in between that may draw its children somewhere else, like Modal.
+ * that is hidden or accessible={false}; anything in between that may draw its children somewhere else, like Modal; and
+ * code that never runs on iOS.
  *
  * Options: [{ components: ['Card'] }] adds an app's own pressable wrappers to the list.
  */
@@ -24,6 +25,9 @@ const {
 
 /** An outer with one of these may already give screen reader users the inner action. */
 const OTHER_WAYS_IN = ['accessibilityActions', 'experimental_accessibilityOrder']
+
+const NOT_IOS_FILE = /\.(android|web)\.[jt]sx?$/
+const ANDROID_ONLY = 'TouchableNativeFeedback'
 
 /** The syntax JSX passes through on its way from a parent element to a child. */
 const PASS_THROUGH = new Set([
@@ -50,7 +54,7 @@ function parentElement(node) {
 /** True when iOS surely treats the element, with everything inside it, as one thing. */
 function isOneElement(element, name, isPressable) {
   const { hasSpread, nodes, values } = readProps(element)
-  if (hasSpread || OTHER_WAYS_IN.some((prop) => nodes.has(prop))) return false
+  if (hasSpread || baseName(name) === ANDROID_ONLY || OTHER_WAYS_IN.some((prop) => nodes.has(prop))) return false
   return isPressable(name) && !nodes.has('accessible') ? true : values.get('accessible') === true
 }
 
@@ -88,9 +92,10 @@ module.exports = {
     },
   },
   create(context) {
+    if (NOT_IOS_FILE.test(context.filename)) return {}
     return pressableVisitor(context.options[0]?.components ?? [], (elements, isPressable) => {
       for (const { node, name } of elements) {
-        if (!isPressable(name) || !isControl(node) || isInsideHidden(node)) continue
+        if (!isPressable(name) || baseName(name) === ANDROID_ONLY || !isControl(node) || isInsideHidden(node)) continue
         const parent = outerElement(node, isPressable)
         if (parent) context.report({ node: node.openingElement, messageId: 'nested', data: { name, parent } })
       }
