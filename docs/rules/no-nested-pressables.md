@@ -8,23 +8,24 @@ React Native makes every `Pressable` and `Touchable*` one accessibility element,
 VoiceOver user hears the card, but can't get to the heart button on it. This is about iOS only.
 
 ```jsx
-<Pressable onPress={openCourse}>          // ✗ VoiceOver can't reach the heart
+<Pressable role="button" onPress={openCourse}>          // ✗ VoiceOver can't reach the heart
   <Text>Sunset walk</Text>
-  <Pressable accessibilityLabel="Save" onPress={save}><Heart /></Pressable>
+  <Pressable role="button" accessibilityLabel="Save" onPress={save}><Heart /></Pressable>
 </Pressable>
 
-<View>                                    // ✓ side by side
-  <Pressable onPress={openCourse}><Text>Sunset walk</Text></Pressable>
-  <Pressable accessibilityLabel="Save" onPress={save}><Heart /></Pressable>
+<View>                                             // ✓ side by side
+  <Pressable role="button" onPress={openCourse}><Text>Sunset walk</Text></Pressable>
+  <Pressable role="button" accessibilityLabel="Save" onPress={save}><Heart /></Pressable>
 </View>
 
-<Pressable                                // ✓ the card offers "Save" as an action
+<Pressable                                         // ✓ the card offers "Save" as an action
+  role="button"
   onPress={openCourse}
   accessibilityActions={[{ name: 'save', label: 'Save' }]}
   onAccessibilityAction={save}
 >
   <Text>Sunset walk</Text>
-  <Pressable accessibilityLabel="Save" onPress={save}><Heart /></Pressable>
+  <Pressable role="button" accessibilityLabel="Save" onPress={save}><Heart /></Pressable>
 </Pressable>
 ```
 
