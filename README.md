@@ -1,6 +1,6 @@
 # eslint-plugin-pressable-a11y
 
-An ESLint 9 rule for React Native: every `Pressable`, `TouchableOpacity`, `TouchableHighlight`,
+An ESLint rule for React Native: every `Pressable`, `TouchableOpacity`, `TouchableHighlight`,
 `TouchableWithoutFeedback` and `TouchableNativeFeedback` must say what it is to screen readers with
 `accessibilityRole` (or `role`).
 
@@ -22,7 +22,7 @@ using a screen reader then have no way to know it can be tapped.
 npm install --save-dev eslint-plugin-pressable-a11y
 ```
 
-ESLint 9 with flat config is required.
+ESLint 9 or 10 with flat config is required.
 
 ## Use
 
