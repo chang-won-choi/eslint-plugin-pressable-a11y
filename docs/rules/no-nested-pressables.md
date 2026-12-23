@@ -38,7 +38,8 @@ VoiceOver can reach everything inside.
 - An outer with `accessible={false}`, or `accessible` set by an expression.
 - An outer with `accessibilityActions` or `experimental_accessibilityOrder`. The rule does not check that they cover
   the inner pressable.
-- An inner that is hidden or `accessible={false}`.
+- An inner that is `accessible={false}`, or hidden, by itself or by a view around it. `accessibilityElementsHidden` is
+  enough, because it hides on iOS.
 - Any spread on either one.
 - A component the rule doesn't know in between, such as `Modal` or a menu: it may draw its children somewhere else.
   Layout views (`View`, `ScrollView`, `SafeAreaView`, `KeyboardAvoidingView`, `LinearGradient`, `BlurView`) and
@@ -52,5 +53,6 @@ VoiceOver can reach everything inside.
 
 ## What it can't check
 
-Nesting across files: a `Card` that is a pressable inside, with a button passed in as a child. Add `Card` to
-`components` for that.
+- Nesting across files: a `Card` that is a pressable inside, with a button passed in as a child. Add `Card` to
+  `components` for that.
+- `Platform.OS`. A pressable inside `{Platform.OS === 'web' && ...}` is reported, though iOS never draws it.

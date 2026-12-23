@@ -5,7 +5,7 @@ ESLint rules for React Native that find pressables a screen reader user can't un
 
 | Rule | What it asks | Recommended |
 | --- | --- | --- |
-| [`pressable-role`](docs/rules/pressable-role.md) | Every pressable has `accessibilityRole` (or `role`), so it is announced as a button, link or tab. | error |
+| [`pressable-role`](docs/rules/pressable-role.md) | Every pressable has `accessibilityRole` (or `role` on `Pressable`), so it is announced as a button, link or tab. | error |
 | [`pressable-name`](docs/rules/pressable-name.md) | A pressable with only an icon or image has `accessibilityLabel` (or `aria-label`). | warn |
 | [`no-nested-pressables`](docs/rules/no-nested-pressables.md) | No pressable inside another one, where VoiceOver can't reach it. | warn |
 

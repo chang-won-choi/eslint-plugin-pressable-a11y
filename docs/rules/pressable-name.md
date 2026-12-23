@@ -39,8 +39,9 @@ It reports only when everything inside is known to have no words:
 - icons from `@expo/vector-icons`, `react-native-vector-icons`, `@react-native-vector-icons/*`,
   `lucide-react-native`, `phosphor-react-native`, `react-native-heroicons`, `react-native-feather`,
   `@tabler/icons-react-native`, `@fortawesome/react-native-fontawesome` and `expo-symbols`
-- drawings from `react-native-svg`, and imported `.svg` files
-- any component named `Icon` or ending in `Icon`, unless it has children or is given a prop such as `label` or `title`
+- shapes from `react-native-svg` (not its `Text`, `SvgXml` or `SvgUri`), and imported `.svg` files
+- any component named `Icon` or ending in `Icon`, unless it has children, is given a prop such as `label` or `title`, or
+  has a name that suggests words, such as `TextWithIcon`
 
 If one state has words and the other only an icon (`{small ? <X /> : <Text>Close</Text>}`), it is reported, because the
 icon state has no name.
@@ -53,6 +54,8 @@ icon state has no name.
   to say.
 - `accessible={false}`, and anything hidden from screen readers, by itself or by a view around it.
 - Any spread, on the pressable or on what is inside it.
+- Your own component that is also called `Pressable` or `Touchable*`, imported from your own files, when it has no
+  children or is given a prop such as `label` or `title`. It may name itself.
 - A pressable in a parent with `asChild` that has a label or a spread, such as `<Link asChild accessibilityLabel="Close">`.
 
 ## Options
@@ -63,5 +66,7 @@ icon state has no name.
 ## What it can't check
 
 - Whether the label reads well, or is right.
+- `aria-label` on a `TouchableWithoutFeedback`. The rule accepts it, but React Native (0.88) drops it there. Write
+  `accessibilityLabel`.
 - Text that is only a symbol, like `<Text>✕</Text>`. It counts as text.
 - An icon that your own component hides inside: `<RoundButton icon="x" />`.

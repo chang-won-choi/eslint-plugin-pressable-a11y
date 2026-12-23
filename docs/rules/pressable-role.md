@@ -19,10 +19,14 @@ screen reader then have no way to know it can be tapped.
 ## What is left alone
 
 - `accessible={false}`: not a control, such as a backdrop that closes a sheet. Give screen reader users another way
-  to do the same thing.
+  to do the same thing. On Android the backdrop can still take focus, because React Native keeps it clickable; add
+  `focusable={false}` too.
 - `aria-hidden`, or `accessibilityElementsHidden` together with `importantForAccessibility="no-hide-descendants"`.
   One of those two alone hides it on only iOS or only Android, so it is still reported.
 - Any spread (`{...props}`), because it may carry the role.
+- A `Pressable` in a parent with `asChild`, which hands its props down. In expo-router, `<Link asChild>` gives it
+  `role="link"`. A `Touchable*` there is still reported, unless the parent has `accessibilityRole` or a spread.
+- `TouchableWithoutFeedback` with a role, or a spread, on the view inside it. That view is the control.
 
 ## Options
 
@@ -30,4 +34,7 @@ screen reader then have no way to know it can be tapped.
 
 ## What it can't check
 
-Whether the role is the right one (`none` passes).
+- Whether the role is the right one (`none` passes).
+- **`role` on a `Touchable*`.** The rule accepts it, but React Native (0.88) drops it there: only `Pressable` passes
+  `role` on. Write `accessibilityRole` on `TouchableOpacity`, `TouchableHighlight`, `TouchableWithoutFeedback` and
+  `TouchableNativeFeedback`.

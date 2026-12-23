@@ -10,11 +10,14 @@ unless it runs ESLint with `--max-warnings`. To leave them out, set them to `'of
 - [`no-nested-pressables`](docs/rules/no-nested-pressables.md): a pressable inside another pressable, or inside a view
   marked `accessible`, can't be reached with VoiceOver.
 
-Before release, both were run over nine React Native apps, including their earlier revisions. They reported 13 different
+Before release, the two new rules were run over nine React Native apps, including their earlier revisions. They reported 13 different
 pressables. Each report was read by hand, and none was a false alarm. That is a small sample, which is why they only
 warn for now.
 
-`pressable-role` has not changed.
+`pressable-role` no longer reports:
+
+- A `Pressable` in a parent with `asChild`, such as expo-router's `<Link asChild>`, which gives it `role="link"`.
+- A `TouchableWithoutFeedback` whose child view has the role.
 
 ## 0.2.0
 
