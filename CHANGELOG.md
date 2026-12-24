@@ -8,17 +8,19 @@ No longer reported:
 - `no-nested-pressables`: an outer `Pressable` imported from the app's own files, which may be a plain view. Add its name
   to `components` to check it again.
 
-Both were found by running all three rules over the source of 13 open-source React Native apps in December 2026 and
-reading up to 25 reports per rule and app by hand:
+Both were found by running all three rules of 0.3.0 over the source of 13 open-source React Native apps in December 2026.
+An AI assistant read up to 25 role and 25 name reports per app, and every nested report, against the source:
 
 | Rule | Reports | Read | Right | Wrong | Unclear |
 | --- | --- | --- | --- | --- | --- |
-| `pressable-role` | 1,209 | 256 | 240 | 1 | 15 |
-| `pressable-name` | 283 | 156 | 144 | 0 | 12 |
+| `pressable-role` | 1,253 | 256 | 240 | 1 | 15 |
+| `pressable-name` | 286 | 159 | 146 | 1 | 12 |
 | `no-nested-pressables` | 41 | 41 | 38 | 2 | 1 |
 
-The three wrong ones are what this release fixes. "Unclear" is mostly test screens, and pressables that do nothing when
-pressed. The two newer rules still only warn.
+This release fixes the wrong role report and the two wrong nested ones. The wrong name report is still there: the component
+around that pressable adds the label with `cloneElement`, which the rule can't see. "Right" for `pressable-role` includes 17
+backdrops, where `accessible={false}` is usually a better fix than a role. "Unclear" is mostly test screens, and pressables
+that do nothing when pressed. The two newer rules still only warn.
 
 ## 0.3.0
 

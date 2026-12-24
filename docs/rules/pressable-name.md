@@ -70,3 +70,5 @@ icon state has no name.
   `accessibilityLabel`.
 - Text that is only a symbol, like `<Text>✕</Text>`. It counts as text.
 - An icon that your own component hides inside: `<RoundButton icon="x" />`.
+- A label that the component around it adds with `cloneElement`. The pressable is reported even though it has a name when
+  the app runs. Turn the rule off for that line.
