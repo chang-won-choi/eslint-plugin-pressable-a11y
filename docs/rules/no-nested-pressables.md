@@ -38,6 +38,8 @@ VoiceOver can reach everything inside.
 - An outer with `accessible={false}`, or `accessible` set by an expression.
 - An outer with `accessibilityActions` or `experimental_accessibilityOrder`. The rule does not check that they cover
   the inner pressable.
+- An outer called `Pressable` or `Touchable*` that is imported from your own files. It may be a plain view, which
+  VoiceOver does look inside. If yours wraps React Native's, add its name to `components`.
 - An inner that is `accessible={false}`, or hidden, by itself or by a view around it. `accessibilityElementsHidden` is
   enough, because it hides on iOS.
 - Any spread on either one.

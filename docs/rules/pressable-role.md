@@ -26,6 +26,8 @@ screen reader then have no way to know it can be tapped.
 - Any spread (`{...props}`), because it may carry the role.
 - A `Pressable` in a parent with `asChild`, which hands its props down. In expo-router, `<Link asChild>` gives it
   `role="link"`. A `Touchable*` there is still reported, unless the parent has `accessibilityRole` or a spread.
+- A part of your own component, such as `<Row.Pressable>` with `Row` imported from your files. It may set the role
+  itself. Your own component called just `Pressable` is still reported.
 - `TouchableWithoutFeedback` with a role, or a spread, on the view inside it. That view is the control.
 
 ## Options
