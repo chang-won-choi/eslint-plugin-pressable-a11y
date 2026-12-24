@@ -22,10 +22,12 @@ screen reader then have no way to know it can be tapped.
   to do the same thing. On Android the backdrop can still take focus, because React Native keeps it clickable; add
   `focusable={false}` too.
 - `aria-hidden`, or `accessibilityElementsHidden` together with `importantForAccessibility="no-hide-descendants"`.
-  One of those two alone hides it on only iOS or only Android, so it is still reported.
+  One of those two alone hides it on only iOS or only Android, so it is still reported. All of this also counts on a
+  view around the pressable.
 - Any spread (`{...props}`), because it may carry the role.
 - A `Pressable` in a parent with `asChild`, which hands its props down. In expo-router, `<Link asChild>` gives it
-  `role="link"`. A `Touchable*` there is still reported, unless the parent has `accessibilityRole` or a spread.
+  `role="link"`. `asChild={false}` does not count. A `Touchable*` there is still reported, unless the parent has
+  `accessibilityRole` or a spread.
 - A part of your own component, such as `<Row.Pressable>` with `Row` imported from your files. It may set the role
   itself. Your own component called just `Pressable` is still reported.
 - `TouchableWithoutFeedback` with a role, or a spread, on the view inside it. That view is the control.

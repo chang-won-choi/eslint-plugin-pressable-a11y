@@ -33,15 +33,15 @@ The rule has no autofix: only you know what the button does.
 
 It reports only when everything inside is known to have no words:
 
-- layout views: `View`, `ScrollView`, `SafeAreaView`, `KeyboardAvoidingView`, `LinearGradient`, `BlurView`, and
-  fragments
+- layout views: `View`, `ScrollView`, `SafeAreaView`, `KeyboardAvoidingView`, `LinearGradient` and `BlurView` from React
+  Native, Reanimated, Tamagui, Expo or the usual package, and fragments. One from your own files may draw text.
 - `Image` and `ImageBackground` from `react-native` or `expo-image`, and `Animated.Image`, without `alt` or a label
 - icons from `@expo/vector-icons`, `react-native-vector-icons`, `@react-native-vector-icons/*`,
   `lucide-react-native`, `phosphor-react-native`, `react-native-heroicons`, `react-native-feather`,
   `@tabler/icons-react-native`, `@fortawesome/react-native-fontawesome` and `expo-symbols`
 - shapes from `react-native-svg` (not its `Text`, `SvgXml` or `SvgUri`), and imported `.svg` files
-- any component named `Icon` or ending in `Icon`, unless it has children, is given a prop such as `label` or `title`, or
-  has a name that suggests words, such as `TextWithIcon`
+- any component named `Icon` or ending in `Icon`, unless it has children, is given a prop such as `label`, `title`,
+  `textStyle` or `alt`, or has a name that suggests words, such as `TextWithIcon`
 
 If one state has words and the other only an icon (`{small ? <X /> : <Text>Close</Text>}`), it is reported, because the
 icon state has no name.
@@ -54,8 +54,8 @@ icon state has no name.
   to say.
 - `accessible={false}`, and anything hidden from screen readers, by itself or by a view around it.
 - Any spread, on the pressable or on what is inside it.
-- Your own component that is also called `Pressable` or `Touchable*`, imported from your own files, when it has no
-  children or is given a prop such as `label` or `title`. It may name itself.
+- Your own component that is also called `Pressable` or `Touchable*`, when it has no children or is given a prop such as
+  `label`, `title` or `alt`. It may name itself. A `className` does not count.
 - A pressable in a parent with `asChild` that has a label or a spread, such as `<Link asChild accessibilityLabel="Close">`.
 
 ## Options

@@ -38,14 +38,15 @@ VoiceOver can reach everything inside.
 - An outer with `accessible={false}`, or `accessible` set by an expression.
 - An outer with `accessibilityActions` or `experimental_accessibilityOrder`. The rule does not check that they cover
   the inner pressable.
-- An outer called `Pressable` or `Touchable*` that is imported from your own files. It may be a plain view, which
-  VoiceOver does look inside. If yours wraps React Native's, add its name to `components`.
+- An outer called `Pressable` or `Touchable*` that is your own component. It may be a plain view, which VoiceOver does
+  look inside. If yours wraps React Native's, add its name to `components`.
+- An outer with `asChild`: it hands its props to its child and draws nothing itself.
 - An inner that is `accessible={false}`, or hidden, by itself or by a view around it. `accessibilityElementsHidden` is
   enough, because it hides on iOS.
 - Any spread on either one.
 - A component the rule doesn't know in between, such as `Modal` or a menu: it may draw its children somewhere else.
   Layout views (`View`, `ScrollView`, `SafeAreaView`, `KeyboardAvoidingView`, `LinearGradient`, `BlurView`) and
-  fragments are looked through.
+  fragments are looked through, when they come from React Native or a package the rule knows, not from your own files.
 - A pressable passed as a prop: `<Row right={<Pressable />} />`.
 - Files ending in `.android.*` or `.web.*`, and `TouchableNativeFeedback`, which is Android only.
 

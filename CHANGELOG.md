@@ -4,42 +4,42 @@
 
 No longer reported:
 
-- `pressable-role`: a part of an app's own component, such as `<Row.Pressable>` (and an animated version of it), which
-  may set the role itself.
-- `no-nested-pressables`: an outer `Pressable` imported from the app's own files (including through a renamed import or
-  `createAnimatedComponent`), which may be a plain view. Add its name to `components` to check it again.
-- `no-nested-pressables`: `TouchableNativeFeedback` exemptions now hold through renamed imports and
-  `createAnimatedComponent`.
-- `pressable-name` and `no-nested-pressables`: an app's own component called `View` (not imported from `react-native`)
-  is no longer treated as a React Native layout box.
-- `pressable-name`: blank text and comments inside an app's own pressable wrapper no longer count as children.
-- All three rules: a renamed import alias only matches that import (not unrelated `<Foo.Alias>` members, nor a
-  non-pressable imported as `Pressable`).
+- `pressable-role`: a part of an app's own component, such as `<Row.Pressable>`, which may set the role itself.
+- `pressable-role`: a pressable inside a view hidden from screen readers. The two other rules already left it alone.
+- `no-nested-pressables`: an outer `Pressable` that is the app's own, which may be a plain view. Add its name to
+  `components` to check it again. An outer with `asChild` is left alone too.
+- `pressable-name` and `no-nested-pressables` do not look through an app's own component called `View`, `ScrollView` and
+  so on, only through the ones from React Native and known packages.
+- `pressable-name`: an app's own pressable with only blank text or a comment inside, which counts as no children, and an
+  app's own `Pressable` made in the same file.
+- `pressable-role` and `pressable-name`: a pressable on a condition inside a parent with `asChild`, such as
+  `<Link asChild>{ready && <Pressable />}</Link>`.
+- `TouchableNativeFeedback` and `TouchableWithoutFeedback` keep their exceptions under another name and when animated.
 
-Fixed:
+New reports:
 
-- `pressable-name`: styling props such as `className`, `textStyle` and `labelStyle` no longer count as words that name
-  a control; `alt` names only `Image` and `ImageBackground`, not `Pressable` or `View`; `false` and empty template
-  literals no longer count as labels.
-- `pressable-role` and `pressable-name`: `asChild={false}` no longer counts as `asChild`.
-- `pressable-role`: `role` on an `asChild` parent no longer counts for `Touchable*` (which drops `role`), and
-  `Touchable*` / `TouchableWithoutFeedback` checks use the imported name (and follow `createAnimatedComponent`).
-- All three rules: `components` now matches dotted names (`UI.KeyCap`), renamed imports, `createAnimatedComponent`, and
-  components from app files consistently, and ES2022 string export names (`import { "Pressable" as Tap }`) are resolved.
+- `pressable-name`: a class name (`className`) is not a name, `alt` does not name a React Native pressable or view, and
+  `accessibilityLabel={false}` is no label. An animated `Image` or icon counts as a picture.
+- `asChild={false}` is not `asChild`. `role` on a parent with `asChild` does not count for a `Touchable*`, which drops it.
+- `components` works the same in all three rules: a name matches as it is written in the JSX or as it is exported, also
+  from the app's own files and when animated. `KeyCap` matches `<UI.KeyCap>` after `import * as UI`, but `Row` no longer
+  matches `<Table.Row>`, which is another component. List that one as `Table.Row`.
+- `import { "Pressable" as Tap }`, with the name as a string, counts as a `Pressable`.
 
-The first two were found by running all three rules of 0.3.0 over the source of 13 open-source React Native apps in December 2026.
-An AI assistant read up to 25 role and 25 name reports per app, and every nested report, against the source:
+All three rules were run over the source of 13 open-source React Native apps in December 2026. An AI assistant read up to
+25 role and 25 name reports per app, and every nested report, against the source. For this release:
 
 | Rule | Reports | Read | Right | Wrong | Unclear |
 | --- | --- | --- | --- | --- | --- |
-| `pressable-role` | 1,253 | 256 | 240 | 1 | 15 |
-| `pressable-name` | 286 | 159 | 146 | 1 | 12 |
-| `no-nested-pressables` | 41 | 41 | 38 | 2 | 1 |
+| `pressable-role` | 1,252 | 255 | 240 | 0 | 15 |
+| `pressable-name` | 287 | 160 | 147 | 1 | 12 |
+| `no-nested-pressables` | 38 | 38 | 37 | 0 | 1 |
 
-This release fixes the wrong role report and the two wrong nested ones. The wrong name report is still there: the component
-around that pressable adds the label with `cloneElement`, which the rule can't see. "Right" for `pressable-role` includes 17
-backdrops, where `accessible={false}` is usually a better fix than a role. "Unclear" is mostly test screens, and pressables
-that do nothing when pressed. The two newer rules still only warn.
+0.3.0 made 1,580 reports on the same source, and 4 of the 456 read were wrong. This release drops three of those, and with
+them one that was right. It adds one, which is right. The wrong one that is left is a name report: the component around
+that pressable adds the label with `cloneElement`, which the rule can't see. The other 1,124 reports were not read. "Right"
+for `pressable-role` includes 17 backdrops, where `accessible={false}` is usually a better fix than a role. "Unclear" is
+mostly test screens, and pressables that do nothing when pressed. The two newer rules still only warn.
 
 ## 0.3.0
 
