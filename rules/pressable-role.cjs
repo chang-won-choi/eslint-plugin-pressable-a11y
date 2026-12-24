@@ -20,6 +20,8 @@ const PRESSABLES = [
   'TouchableNativeFeedback',
 ]
 const ROLE_PROPS = new Set(['accessibilityRole', 'role'])
+/** Where the plain pressables come from. */
+const PRESSABLE_PACKAGES = new Set(['react-native', 'react-native-gesture-handler'])
 
 /** "Pressable" or "RN.Pressable"; null for names this rule never matches (namespaces like svg:path). */
 function elementName(node) {
@@ -128,8 +130,12 @@ module.exports = {
   create(context) {
     const watched = new Set([...PRESSABLES, ...(context.options[0]?.components ?? [])])
     const animated = []
+    const appParts = new Set()
     const unlabelled = []
     return {
+      ImportDeclaration({ source, specifiers }) {
+        if (!PRESSABLE_PACKAGES.has(source.value)) for (const { local } of specifiers) appParts.add(local.name)
+      },
       ImportSpecifier(node) {
         if (watched.has(node.imported.name)) watched.add(node.local.name)
       },
@@ -149,7 +155,9 @@ module.exports = {
         const made = animated.filter(({ source }) => watched.has(source)).map(({ name }) => name)
         const checked = new Set([...watched, ...made])
         for (const { node, name } of unlabelled) {
-          if (checked.has(name) || checked.has(baseName(name))) {
+          // <Row.Pressable> from an app's own Row is that app's component, and may set the role itself.
+          const isAppPart = name.includes('.') && appParts.has(name.split('.')[0])
+          if (checked.has(name) || (checked.has(baseName(name)) && !isAppPart)) {
             context.report({ node, messageId: 'missingRole', data: { name } })
           }
         }

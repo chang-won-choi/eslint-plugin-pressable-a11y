@@ -18,6 +18,7 @@ const missing = (name) => ({ messageId: 'missingRole', data: { name } })
 
 tester.run('pressable-role', rule, {
   valid: [
+    { name: "a part of an app's own component, which may set the role itself", code: `import Row from './Row'; <Row><Row.Pressable item={item} /></Row>` },
     { name: 'a Link that hands its link role down', code: '<Link href="/a" asChild><Pressable><Text>Go</Text></Pressable></Link>' },
     { name: 'a trigger that hands its role down', code: '<Dialog.Trigger asChild><Pressable><Text>Go</Text></Pressable></Dialog.Trigger>' },
     { name: 'a touchable whose asChild parent has a role', code: '<Link href="/a" asChild accessibilityRole="link"><TouchableOpacity><Text>Go</Text></TouchableOpacity></Link>' },
@@ -75,6 +76,8 @@ tester.run('pressable-role', rule, {
     },
   ],
   invalid: [
+    { name: 'a member of React Native itself', code: `import * as RN from 'react-native'; <RN.Pressable><Text>Go</Text></RN.Pressable>`, errors: [{ messageId: 'missingRole' }] },
+    { name: "an app's own Pressable under the same name", code: `import { Pressable } from './ui'; <Pressable onPress={go}><Text>Go</Text></Pressable>`, errors: [{ messageId: 'missingRole' }] },
     { name: 'a touchable in a Link, which drops the role it is handed', code: '<Link href="/a" asChild><TouchableOpacity><Text>Go</Text></TouchableOpacity></Link>', errors: [{ messageId: 'missingRole' }] },
     { name: 'a parent without asChild', code: '<Row role="link"><Pressable><Text>Go</Text></Pressable></Row>', errors: [{ messageId: 'missingRole' }] },
     { name: 'no role on the view inside TouchableWithoutFeedback', code: '<TouchableWithoutFeedback onPress={go}><View><Text>Go</Text></View></TouchableWithoutFeedback>', errors: [{ messageId: 'missingRole' }] },
