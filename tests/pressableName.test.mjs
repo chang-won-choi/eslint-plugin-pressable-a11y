@@ -72,6 +72,66 @@ jsxTester().run('pressable-name', rule, {
     { name: 'an extra component with no children, which may name itself', code: '<KeyCap value={3} />', options: [{ components: ['KeyCap'] }] },
     { name: 'an extra component that is given words', code: `${LUCIDE} <KeyCap title="Close"><X /></KeyCap>`, options: [{ components: ['KeyCap'] }] },
     { name: 'an animated component that is not a pressable', code: `${LUCIDE} const Fade = Animated.createAnimatedComponent(View); <Fade><X /></Fade>` },
+    // (2)(3) animated custom component may name itself when childless
+    {
+      name: 'an animated custom component with no children may name itself',
+      code: `const Fade = Animated.createAnimatedComponent(KeyCap); <Fade value={3} />`,
+      options: [{ components: ['KeyCap'] }],
+    },
+    // (4) alt names ImageBackground
+    { name: 'an ImageBackground with alt text', code: `import { ImageBackground, Pressable } from 'react-native'; <Pressable><ImageBackground source={bg} alt="Banner" /></Pressable>` },
+    // (6) app-own exemption through createAnimatedComponent
+    {
+      name: "an animated version of an app's own Pressable with no children",
+      code: `import { Pressable } from './ui'; const AnimPressable = Animated.createAnimatedComponent(Pressable); <AnimPressable icon="save" onPress={save} />`,
+    },
+    // (7) blank text and comments are not children
+    {
+      name: "an app's own Pressable with only blank text inside",
+      code: `import { Pressable } from './ui'; <Pressable icon="save" onPress={save}>\n  </Pressable>`,
+    },
+    {
+      name: "an app's own Pressable with only a comment inside",
+      code: `import { Pressable } from './ui'; <Pressable icon="save" onPress={save}>{/* icon */}</Pressable>`,
+    },
+    {
+      name: 'a custom component with only blank text and comments inside',
+      code: `<KeyCap value={3}>\n  {/* key */}\n</KeyCap>`,
+      options: [{ components: ['KeyCap'] }],
+    },
+    // (8) app's own View is not an empty layout box
+    {
+      name: "an app's own View is not assumed to be an empty layout box",
+      code: `import { View } from './Themed'; <Pressable onPress={go}><View /></Pressable>`,
+    },
+    {
+      name: 'a locally declared View is not assumed to be an empty layout box',
+      code: `function View() { return <Text>Save</Text>; } <Pressable onPress={go}><View /></Pressable>`,
+    },
+    // (9) alias counts only for its import, and string export names do not crash
+    {
+      name: 'a member sharing the name of a renamed pressable import',
+      code: `import { Pressable as Tap } from 'react-native'; ${LUCIDE} <Foo.Tap><X /></Foo.Tap>`,
+    },
+    {
+      name: 'a non-pressable imported under the name Pressable',
+      code: `import { View as Pressable } from 'react-native'; ${LUCIDE} <Pressable><X /></Pressable>`,
+    },
+    {
+      name: 'a string export name import does not crash',
+      code: `import { "a-b" as Foo } from './mod'; <Pressable><Foo /></Pressable>`,
+    },
+    // A component that styles its text has some
+    { name: 'an icon component that is given a text style', code: '<Pressable><InitialsIcon user={user} textStyle={s} /></Pressable>' },
+    { name: 'a custom component that is given a label style', code: `${LUCIDE} <KeyCap action="close" labelStyle={s}><X /></KeyCap>`, options: [{ components: ['KeyCap'] }] },
+    // Only React Native's own Pressable and layout views are known to drop alt
+    { name: "alt on an app's own icon", code: '<Pressable><CloseIcon alt="Close" /></Pressable>' },
+    { name: "alt on an app's own Pressable", code: `import { Pressable } from './ui'; ${LUCIDE} <Pressable alt="Close"><X /></Pressable>` },
+    { name: 'a parent whose asChild is worked out at run time', code: `${LUCIDE} <Link asChild={isNative} accessibilityLabel="Close"><Pressable><X /></Pressable></Link>` },
+    { name: 'a conditional child of an asChild parent with a label', code: `${LUCIDE} <Link asChild accessibilityLabel="Close">{ready && <Pressable><X /></Pressable>}</Link>` },
+    { name: 'a Pressable made in the same file, which may name itself', code: 'function Pressable({ icon }) { return <Tap label={names[icon]} />; } <Pressable icon="save" />' },
+    { name: 'a listed Button from React Native, which says its title', code: `import { Button } from 'react-native'; <Button title="Save" onPress={save} />`, options: [{ components: ['Button'] }] },
+    { name: 'a part of another component, with the same name as a listed one', code: `import Table from './Table'; ${LUCIDE} <Table.Row><X /></Table.Row>`, options: [{ components: ['Row'] }] },
   ],
   invalid: [
     { name: "an app's own Pressable that holds only an icon", code: `import { Pressable } from './ui'; ${LUCIDE} <Pressable><X /></Pressable>`, errors: iconOnly() },
@@ -115,5 +175,100 @@ jsxTester().run('pressable-name', rule, {
     { name: 'a member pressable', code: `${LUCIDE} <RN.Pressable><X /></RN.Pressable>`, errors: iconOnly('RN.Pressable') },
     { name: 'an animated pressable, used above the line that makes it', code: `${LUCIDE} const a = () => <Fade><X /></Fade>; const Fade = Animated.createAnimatedComponent(Pressable);`, errors: iconOnly('Fade') },
     { name: 'an extra component', code: `${LUCIDE} <KeyCap><X /></KeyCap>`, options: [{ components: ['KeyCap'] }], errors: iconOnly('KeyCap') },
+    // (1) styling props are not words that name a control
+    {
+      name: "an app's own Pressable with className is not named by className",
+      code: `import { Pressable } from './ui'; ${LUCIDE} <Pressable className="p-2"><X /></Pressable>`,
+      errors: iconOnly(),
+    },
+    // (2)(3) dotted custom component renamed on import and animated
+    {
+      name: 'a custom component used as a member of an app import',
+      code: `import * as UI from './ui'; ${LUCIDE} <UI.KeyCap><X /></UI.KeyCap>`,
+      options: [{ components: ['KeyCap'] }],
+      errors: iconOnly('UI.KeyCap'),
+    },
+    {
+      name: 'a custom component renamed on import from an app file',
+      code: `import { KeyCap as Cap } from './ui'; ${LUCIDE} <Cap><X /></Cap>`,
+      options: [{ components: ['KeyCap'] }],
+      errors: iconOnly('Cap'),
+    },
+    {
+      name: 'a dotted custom component whose root is renamed on import',
+      code: `import { UI as Kit } from './ui'; ${LUCIDE} <Kit.KeyCap><X /></Kit.KeyCap>`,
+      options: [{ components: ['UI.KeyCap'] }],
+      errors: iconOnly('Kit.KeyCap'),
+    },
+    {
+      name: 'an animated version of a dotted custom component',
+      code: `import * as UI from './ui'; ${LUCIDE} const Fade = Animated.createAnimatedComponent(UI.KeyCap); <Fade><X /></Fade>`,
+      options: [{ components: ['UI.KeyCap'] }],
+      errors: iconOnly('Fade'),
+    },
+    // (4) alt names only Image/ImageBackground; false/null/empty label is no label
+    {
+      name: 'alt on a Pressable does not name it',
+      code: `${LUCIDE} <Pressable alt="Close"><X /></Pressable>`,
+      errors: iconOnly(),
+    },
+    {
+      name: 'alt on a View does not name it',
+      code: `${LUCIDE} <Pressable><View alt="Close"><X /></View></Pressable>`,
+      errors: iconOnly(),
+    },
+    {
+      name: 'false alt on an Image does not name it',
+      code: `${RN} <Pressable><Image source={cat} alt={false} /></Pressable>`,
+      errors: iconOnly(),
+    },
+    {
+      name: 'a false label is no label',
+      code: `${LUCIDE} <Pressable accessibilityLabel={false}><X /></Pressable>`,
+      errors: iconOnly(),
+    },
+    {
+      name: 'a null label is no label',
+      code: `${LUCIDE} <Pressable accessibilityLabel={null}><X /></Pressable>`,
+      errors: iconOnly(),
+    },
+    {
+      name: 'an empty template literal label is no label',
+      code: `${LUCIDE} <Pressable accessibilityLabel={\`\`}><X /></Pressable>`,
+      errors: iconOnly(),
+    },
+    // (8) View from react-native is still an empty layout box
+    {
+      name: 'a View imported from react-native is an empty layout box',
+      code: `${RN} <Pressable onPress={go}><View style={styles.dot} /></Pressable>`,
+      errors: empty(),
+    },
+    // (5) asChild={false} is not asChild
+    {
+      name: 'a parent with asChild={false} does not hand down its label',
+      code: `${LUCIDE} <Link asChild={false} accessibilityLabel="Close"><Pressable><X /></Pressable></Link>`,
+      errors: iconOnly(),
+    },
+    // (9) string export name for a pressable
+    {
+      name: 'a pressable imported via a string export name',
+      code: `import { "Pressable" as Tap } from 'react-native'; ${LUCIDE} <Tap><X /></Tap>`,
+      errors: iconOnly('Tap'),
+    },
+    { name: 'a Tamagui View is a layout box', code: `import { View } from 'tamagui'; ${LUCIDE} <Pressable><View><X /></View></Pressable>`, errors: iconOnly() },
+    { name: 'a class name on a part of the wrapper', code: `${LUCIDE} <KeyCap containerClassName="p-2"><X /></KeyCap>`, options: [{ components: ['KeyCap'] }], errors: iconOnly('KeyCap') },
+    {
+      name: 'a custom component listed by the name this file gives it',
+      code: `import { Button as KeyCap } from './ui'; ${LUCIDE} <KeyCap><X /></KeyCap>`,
+      options: [{ components: ['KeyCap'] }],
+      errors: iconOnly('KeyCap'),
+    },
+    {
+      name: 'an animated custom component listed by its own name',
+      code: `${LUCIDE} const AnimatedCard = Animated.createAnimatedComponent(Card); <AnimatedCard><X /></AnimatedCard>`,
+      options: [{ components: ['AnimatedCard'] }],
+      errors: iconOnly('AnimatedCard'),
+    },
+    { name: "a listed name for React Native's own Pressable, with nothing inside", code: `import { Pressable as Swatch } from 'react-native'; <Swatch onPress={pick} />`, options: [{ components: ['Swatch'] }], errors: empty('Swatch') },
   ],
 })

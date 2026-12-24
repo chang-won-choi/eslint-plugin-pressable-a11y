@@ -32,6 +32,56 @@ jsxTester().run('no-nested-pressables', rule, {
     { name: 'a file only the web uses', filename: 'Card.web.jsx', code: '<Pressable onPress={open}><Pressable onPress={like} /></Pressable>' },
     { name: 'a touchable only Android has', code: '<TouchableNativeFeedback onPress={open}><View><Pressable onPress={like} /></View></TouchableNativeFeedback>' },
     { name: 'a component the rule was not asked to check', code: '<Card onPress={open}><Pressable onPress={like} /></Card>' },
+    // (6) Android-only and app-own exemptions through renamed imports and createAnimatedComponent
+    {
+      name: 'a renamed TouchableNativeFeedback as the outer',
+      code: `import { TouchableNativeFeedback as NativeTap } from 'react-native'; <NativeTap onPress={open}><View><Pressable onPress={like} /></View></NativeTap>`,
+    },
+    {
+      name: 'a renamed TouchableNativeFeedback as the inner',
+      code: `import { TouchableNativeFeedback as NativeTap } from 'react-native'; <Pressable onPress={open}><NativeTap onPress={like} /></Pressable>`,
+    },
+    {
+      name: 'an animated TouchableNativeFeedback as the outer',
+      code: `const AnimNative = Animated.createAnimatedComponent(TouchableNativeFeedback); <AnimNative onPress={open}><View><Pressable onPress={like} /></View></AnimNative>`,
+    },
+    {
+      name: 'an animated TouchableNativeFeedback as the inner',
+      code: `const AnimNative = Animated.createAnimatedComponent(TouchableNativeFeedback); <Pressable onPress={open}><AnimNative onPress={like} /></Pressable>`,
+    },
+    {
+      name: 'an animated renamed TouchableNativeFeedback as the outer',
+      code: `import { TouchableNativeFeedback as NativeTap } from 'react-native'; const A = () => <AnimNative onPress={open}><View><Pressable onPress={like} /></View></AnimNative>; const AnimNative = Animated.createAnimatedComponent(NativeTap);`,
+    },
+    {
+      name: "an animated version of an app's own Pressable as the outer",
+      code: `import { Pressable } from './ui'; const AnimPressable = Animated.createAnimatedComponent(Pressable); <AnimPressable onPress={open}><Pressable onPress={like} /></AnimPressable>`,
+    },
+    // (8) app's own View is not a React Native layout view
+    {
+      name: "an app's own View in between",
+      code: `import { View } from './ui'; <Pressable onPress={open}><View><Pressable onPress={like} /></View></Pressable>`,
+    },
+    {
+      name: "an app's own View marked accessible",
+      code: `import { View } from './ui'; <View accessible><Pressable onPress={like} /></View>`,
+    },
+    // (9) alias counts only for its import, and string export names do not crash
+    {
+      name: 'a member sharing the name of a renamed pressable import',
+      code: `import { Pressable as Tap } from 'react-native'; <Pressable onPress={open}><Foo.Tap onPress={like} /></Pressable>`,
+    },
+    {
+      name: 'a non-pressable imported under the name Pressable',
+      code: `import { View as Pressable } from 'react-native'; <Pressable onPress={open}><Pressable onPress={like} /></Pressable>`,
+    },
+    {
+      name: 'a string export name import does not crash',
+      code: `import { "a-b" as Foo } from './mod'; <Foo><Pressable onPress={like} /></Foo>`,
+    },
+    { name: 'a Pressable made in the same file as the outer, which may be a plain view', code: 'const Pressable = (props) => <View {...props} />; <Pressable onPress={open}><TouchableOpacity onPress={like} /></Pressable>' },
+    { name: 'an outer with asChild, which draws nothing itself', code: '<Card asChild onPress={open}><Pressable onPress={like} /></Card>', options: [{ components: ['Card'] }] },
+    { name: 'a part of another component, with the same name as a listed one', code: `import List from './List'; <List.Card><Pressable onPress={like} /></List.Card>`, options: [{ components: ['Card'] }] },
   ],
   invalid: [
     { name: "an app's own Pressable as the outer, when the app lists it", code: `import { Pressable } from './ui'; <Pressable onPress={open}><Pressable onPress={like} /></Pressable>`, options: [{ components: ['Pressable'] }], errors: [nested()] },
@@ -55,5 +105,49 @@ jsxTester().run('no-nested-pressables', rule, {
     { name: 'a renamed import', code: `import { Pressable as Tap } from 'react-native'; <Tap><Tap onPress={like} /></Tap>`, errors: [nested('Tap', 'Tap')] },
     { name: 'an animated pressable', code: 'const Fade = Animated.createAnimatedComponent(Pressable); <Fade><Pressable onPress={like} /></Fade>', errors: [nested('Pressable', 'Fade')] },
     { name: 'an extra component', code: '<Card onPress={open}><Pressable onPress={like} /></Card>', options: [{ components: ['Card'] }], errors: [nested('Pressable', 'Card')] },
+    // (2)(3) components option renamed on import, dotted, and animated from an app file
+    {
+      name: 'a custom component used as a member of an app import',
+      code: `import * as UI from './ui'; <UI.Card onPress={open}><Pressable onPress={like} /></UI.Card>`,
+      options: [{ components: ['Card'] }],
+      errors: [nested('Pressable', 'UI.Card')],
+    },
+    {
+      name: 'a custom component renamed on import from an app file',
+      code: `import { Card as Tile } from './ui'; <Tile onPress={open}><Pressable onPress={like} /></Tile>`,
+      options: [{ components: ['Card'] }],
+      errors: [nested('Pressable', 'Tile')],
+    },
+    {
+      name: 'a dotted custom component whose root is renamed on import',
+      code: `import { UI as Kit } from './ui'; <Kit.Card onPress={open}><Pressable onPress={like} /></Kit.Card>`,
+      options: [{ components: ['UI.Card'] }],
+      errors: [nested('Pressable', 'Kit.Card')],
+    },
+    {
+      name: 'an animated version of a dotted custom component',
+      code: `import * as UI from './ui'; const Fade = Animated.createAnimatedComponent(UI.Card); <Fade onPress={open}><Pressable onPress={like} /></Fade>`,
+      options: [{ components: ['UI.Card'] }],
+      errors: [nested('Pressable', 'Fade')],
+    },
+    // (8) View from react-native is still a layout view
+    {
+      name: 'a View imported from react-native marked accessible',
+      code: `import { Pressable, View } from 'react-native'; <View accessible><Pressable onPress={like} /></View>`,
+      errors: [nested('Pressable', 'View')],
+    },
+    // (9) string export name for a pressable
+    {
+      name: 'a pressable imported via a string export name',
+      code: `import { "Pressable" as Tap } from 'react-native'; <Tap onPress={open}><Tap onPress={like} /></Tap>`,
+      errors: [nested('Tap', 'Tap')],
+    },
+    { name: 'a Tamagui View in between', code: `import { View } from 'tamagui'; <Pressable onPress={open}><View><Pressable onPress={like} /></View></Pressable>`, errors: [nested()] },
+    {
+      name: 'an animated custom component listed by its own name',
+      code: `import { Card } from './ui'; const AnimatedCard = Animated.createAnimatedComponent(Card); <AnimatedCard onPress={open}><Pressable onPress={like} /></AnimatedCard>`,
+      options: [{ components: ['AnimatedCard'] }],
+      errors: [nested('Pressable', 'AnimatedCard')],
+    },
   ],
 })

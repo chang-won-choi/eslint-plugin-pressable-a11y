@@ -12,6 +12,8 @@ const PRESSABLES = [
   'TouchableNativeFeedback',
 ]
 
+const PRESSABLE_SET = new Set(PRESSABLES)
+
 /** Where the plain pressables come from. One imported from anywhere else is an app's own, with the same name. */
 const PRESSABLE_PACKAGES = new Set(['react-native', 'react-native-gesture-handler'])
 
@@ -24,15 +26,23 @@ const COMPONENTS_SCHEMA = [
 ]
 
 /** Elements that only lay out what is inside them, so a screen reader sees straight through to the children. */
-const LAYOUT = new Set([
-  'View',
-  'SafeAreaView',
-  'ScrollView',
-  'KeyboardAvoidingView',
-  'LinearGradient',
-  'BlurView',
-  'Fragment',
+const LAYOUT_PACKAGES = new Map([
+  ['View', new Set(['react-native', 'react-native-reanimated', 'tamagui', '@tamagui/core'])],
+  ['SafeAreaView', new Set(['react-native', 'react-native-safe-area-context'])],
+  ['ScrollView', new Set(['react-native', 'react-native-reanimated', 'react-native-gesture-handler', 'tamagui'])],
+  ['KeyboardAvoidingView', new Set(['react-native', 'react-native-keyboard-controller'])],
+  [
+    'LinearGradient',
+    new Set(['expo-linear-gradient', 'react-native-linear-gradient', 'tamagui/linear-gradient', '@tamagui/linear-gradient']),
+  ],
+  ['BlurView', new Set(['expo-blur', '@react-native-community/blur'])],
+  ['Fragment', new Set(['react'])],
 ])
+/** Packages whose default export holds their components: Animated.View, React.Fragment. */
+const DEFAULT_HOLDS_ALL = new Set(['react', 'react-native', 'react-native-reanimated'])
+
+/** The exported name of an ImportSpecifier, whether an identifier or an ES2022 string literal. */
+const importName = (node) => (node.type === 'Literal' ? node.value : node.name)
 
 /** "Pressable" or "RN.Pressable"; null for names these rules never match (namespaces like svg:path). */
 function elementName(node) {
@@ -40,6 +50,17 @@ function elementName(node) {
   if (node.type !== 'JSXMemberExpression') return null
   const object = elementName(node.object)
   return object ? `${object}.${node.property.name}` : null
+}
+
+/** "Pressable" or "UI.KeyCap" from a JS expression; null for computed or other expressions. */
+function memberName(node) {
+  if (!node) return null
+  if (node.type === 'Identifier') return node.name
+  if (node.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier') {
+    const object = memberName(node.object)
+    return object ? `${object}.${node.property.name}` : null
+  }
+  return null
 }
 
 /** The last part of the name, so <RN.Pressable> counts as a Pressable. */
@@ -73,6 +94,19 @@ function isHidden({ values }) {
   )
 }
 
+/** True when the element hands its props to its child and draws nothing itself, or may do so. */
+const isAsChild = ({ nodes, values }) => nodes.has('asChild') && values.get('asChild') !== false
+
+/** What an element that stands in a condition is a child of: <Link asChild>{ready && <Pressable />}</Link>. */
+const CONDITIONS = new Set(['JSXExpressionContainer', 'LogicalExpression', 'ConditionalExpression'])
+
+/** The parent with asChild that hands its props to this element, or null. */
+function asChildParent(element) {
+  let { parent } = element
+  while (CONDITIONS.has(parent.type)) parent = parent.parent
+  return parent.type === 'JSXElement' && isAsChild(readProps(parent)) ? parent : null
+}
+
 function isInsideHidden(element, hides = isHidden) {
   for (let node = element.parent; node; node = node.parent) {
     if (node.type === 'JSXElement' && hides(readProps(node))) return true
@@ -80,64 +114,120 @@ function isInsideHidden(element, hides = isHidden) {
   return false
 }
 
-/** True when a component with this name comes from somewhere other than React Native, so what it does is not known. */
-function isAppOwn(name, imports) {
-  const from = imports.get(name.split('.')[0])
-  return Boolean(from) && !PRESSABLE_PACKAGES.has(from.source)
-}
-
 /** The component in Animated.createAnimatedComponent(Pressable), or null for any other expression. */
 function animatedSource(init) {
   if (init?.type !== 'CallExpression') return null
   const called = init.callee.type === 'MemberExpression' ? init.callee.property : init.callee
   if (called.type !== 'Identifier' || called.name !== 'createAnimatedComponent') return null
-  const source = init.arguments[0]
-  if (source?.type === 'Identifier') return source.name
-  return source?.type === 'MemberExpression' && source.property.type === 'Identifier' ? source.property.name : null
+  return memberName(init.arguments[0])
+}
+
+/** Unwraps local createAnimatedComponent wrappers back to the underlying component name. */
+function unwrapAnimated(name, animated) {
+  let current = name
+  const seen = new Set()
+  while (!current.includes('.') && animated.has(current) && !seen.has(current)) {
+    seen.add(current)
+    current = animated.get(current)
+  }
+  return current
+}
+
+/** True when the element is a known layout box (from React Native or a known layout package, not an app's own View). */
+function isLayoutElement(name, imports, animated, locals) {
+  const raw = unwrapAnimated(name, animated)
+  const [root, ...members] = raw.split('.')
+  const from = imports.get(root)
+  if (!from) return !locals.has(root) && LAYOUT_PACKAGES.has(baseName(raw))
+  if (members.length === 0) {
+    if (from.imported === 'default') return from.source === 'react-native-linear-gradient'
+    return Boolean(LAYOUT_PACKAGES.get(from.imported)?.has(from.source))
+  }
+  if (members.length === 1) {
+    const isNamespace =
+      from.imported === '*' ||
+      (from.imported === 'Animated' && from.source === 'react-native') ||
+      (from.imported === 'default' && DEFAULT_HOLDS_ALL.has(from.source))
+    return isNamespace && Boolean(LAYOUT_PACKAGES.get(members[0])?.has(from.source))
+  }
+  if (members.length === 2 && from.imported === '*' && from.source === 'react-native' && members[0] === 'Animated') {
+    return Boolean(LAYOUT_PACKAGES.get(members[1])?.has(from.source))
+  }
+  return false
+}
+
+/**
+ * What a JSX name stands for, seen through createAnimatedComponent and imports. `components` may list a component by
+ * the name in the JSX or by the name it is exported under. <Table.Row> is not a listed Row, because it is a part of
+ * Table; <UI.Row> is, when UI is everything a file exports (import * as UI). `isOwn` is false only for React Native's
+ * own pressables: any other component may do more than its name says.
+ */
+function resolveElement(name, { custom, imports, animated, locals }) {
+  const raw = unwrapAnimated(name, animated)
+  const [root, ...members] = raw.split('.')
+  const from = imports.get(root)
+  const exportedRoot = from && from.imported !== 'default' && from.imported !== '*' ? from.imported : root
+  const nativeName = members.at(-1) ?? exportedRoot
+  const exported = from?.imported === '*' && members.length === 1 ? nativeName : [exportedRoot, ...members].join('.')
+  const isCustom = [name, raw, exported].some((known) => custom.has(known))
+  const isPlainName = PRESSABLE_SET.has(nativeName)
+  const isAppOwn = from ? !PRESSABLE_PACKAGES.has(from.source) : members.length === 0 && locals.has(root)
+  return { isPressable: isCustom || isPlainName, isCustom, isOwn: isAppOwn || !isPlainName, nativeName }
 }
 
 /**
  * Collects the elements and names of one file. A component is often used above the line that makes it, so
- * `check(elements, isPressable, imports)` runs once the whole file has been read. `imports` says, for each imported
+ * `check(elements, resolve, helpers)` runs once the whole file has been read. `imports` says, for each imported
  * name, which package it is from and what it is called there ('default' or '*' for a whole package).
  */
 function pressableVisitor(components, check) {
-  const watched = new Set([...PRESSABLES, ...components])
-  const animated = []
+  const custom = new Set(components)
+  const animated = new Map()
+  const locals = new Set()
   const elements = []
   const imports = new Map()
   return {
     ImportDeclaration({ source, specifiers }) {
       for (const { type, local, imported } of specifiers) {
-        const from = { ImportDefaultSpecifier: 'default', ImportNamespaceSpecifier: '*' }[type] ?? imported.name
+        const from =
+          type === 'ImportDefaultSpecifier'
+            ? 'default'
+            : type === 'ImportNamespaceSpecifier'
+              ? '*'
+              : importName(imported)
         imports.set(local.name, { source: source.value, imported: from })
       }
     },
-    ImportSpecifier(node) {
-      if (watched.has(node.imported.name)) watched.add(node.local.name)
+    FunctionDeclaration(node) {
+      if (node.id) locals.add(node.id.name)
+    },
+    ClassDeclaration(node) {
+      if (node.id) locals.add(node.id.name)
     },
     VariableDeclarator(node) {
-      const source = node.id.type === 'Identifier' ? animatedSource(node.init) : null
-      if (source) animated.push({ name: node.id.name, source })
+      if (node.id.type !== 'Identifier') return
+      const source = animatedSource(node.init)
+      if (source) animated.set(node.id.name, source)
+      else locals.add(node.id.name)
     },
     JSXElement(node) {
       const name = elementName(node.openingElement.name)
       if (name) elements.push({ node, name })
     },
     'Program:exit'() {
-      const made = animated.filter(({ source }) => watched.has(source)).map(({ name }) => name)
-      const pressables = new Set([...watched, ...made])
-      check(elements, (name) => pressables.has(name) || pressables.has(baseName(name)), imports)
+      const resolve = (name) => resolveElement(name, { custom, imports, animated, locals })
+      const isLayout = (name) => isLayoutElement(name, imports, animated, locals)
+      const unwrap = (name) => unwrapAnimated(name, animated)
+      check(elements, resolve, { imports, isLayout, unwrap })
     },
   }
 }
 
 module.exports = {
   COMPONENTS_SCHEMA,
-  LAYOUT,
-  baseName,
+  asChildParent,
   elementName,
-  isAppOwn,
+  isAsChild,
   isHidden,
   isInsideHidden,
   pressableVisitor,

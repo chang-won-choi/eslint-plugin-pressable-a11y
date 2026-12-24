@@ -75,7 +75,8 @@ All three rules take the same option:
 - The five React Native components above, also as members (`<RN.Pressable>`) and under another name
   (`import { Pressable as NativePressable }`).
 - Animated versions made in the same file: `const Fade = Animated.createAnimatedComponent(Pressable)`.
-- Anything in `components`, in all the same forms.
+- Anything in `components`, in all the same forms: `KeyCap` also covers `<UI.KeyCap>` after `import * as UI`, and
+  `import { KeyCap as Cap }`. A part of another component needs its full name, such as `Table.Row`.
 
 An animated or styled pressable imported from another file is not recognised. Add its name to `components`.
 
