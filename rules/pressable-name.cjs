@@ -16,6 +16,7 @@ const {
   LAYOUT,
   baseName,
   elementName,
+  isAppOwn,
   isHidden,
   isInsideHidden,
   pressableVisitor,
@@ -49,8 +50,6 @@ const SVG_PARTS = new Set([
   ...['Svg', 'G', 'Path', 'Circle', 'Ellipse', 'Rect', 'Line', 'Polygon', 'Polyline'],
   ...['Defs', 'ClipPath', 'Mask', 'LinearGradient', 'RadialGradient', 'Stop'],
 ])
-/** Where the plain pressables come from. One imported from anywhere else is an app's own wrapper with the same name. */
-const PRESSABLE_PACKAGES = new Set(['react-native', 'react-native-gesture-handler'])
 /** CloseIcon is an icon. TextWithIcon, RowWithIcon and LabelIcon probably hold words too. */
 const isIconName = (name) => /Icon$/.test(name) && !/(With|And)Icon$|Text|Label|Title/.test(name)
 
@@ -207,39 +206,26 @@ module.exports = {
   create(context) {
     const components = context.options[0]?.components ?? []
     const custom = new Set(components)
-    const imports = new Map()
 
     /** An app's own wrapper may build its name from its other props, so it needs a closer look. */
-    const isOwn = (name) => {
-      const from = imports.get(name.split('.')[0])
-      return custom.has(name) || custom.has(baseName(name)) || (from && !PRESSABLE_PACKAGES.has(from.source))
-    }
-    const mayNameItself = (name, node, props) =>
-      isOwn(name) && (node.children.length === 0 || hasProp(props, WORDS_PROP))
+    const mayNameItself = (node, props) => node.children.length === 0 || hasProp(props, WORDS_PROP)
 
-    return {
-      ImportDeclaration({ source, specifiers }) {
-        for (const { type, local, imported } of specifiers) {
-          const from = { ImportDefaultSpecifier: 'default', ImportNamespaceSpecifier: '*' }[type] ?? imported.name
-          imports.set(local.name, { source: source.value, imported: from })
-        }
-      },
-      ...pressableVisitor(components, (elements, isPressable) => {
-        const pressableKind = contentReader(imports)
-        for (const { node, name } of elements) {
-          if (!isPressable(name)) continue
-          const props = readProps(node)
-          if (mayHaveName(props) || props.nodes.has('children') || mayNameItself(name, node, props)) continue
-          if (props.values.get('accessible') === false || isHidden(props) || isInsideHidden(node)) continue
-          const kind = pressableKind(node)
-          if (kind === UNKNOWN || mayGetNameFromParent(node)) continue
-          context.report({
-            node: node.openingElement,
-            messageId: kind === EMPTY ? 'empty' : 'iconOnly',
-            data: { name },
-          })
-        }
-      }),
-    }
+    return pressableVisitor(components, (elements, isPressable, imports) => {
+      const isOwn = (name) => custom.has(name) || custom.has(baseName(name)) || isAppOwn(name, imports)
+      const pressableKind = contentReader(imports)
+      for (const { node, name } of elements) {
+        if (!isPressable(name)) continue
+        const props = readProps(node)
+        if (mayHaveName(props) || props.nodes.has('children') || (isOwn(name) && mayNameItself(node, props))) continue
+        if (props.values.get('accessible') === false || isHidden(props) || isInsideHidden(node)) continue
+        const kind = pressableKind(node)
+        if (kind === UNKNOWN || mayGetNameFromParent(node)) continue
+        context.report({
+          node: node.openingElement,
+          messageId: kind === EMPTY ? 'empty' : 'iconOnly',
+          data: { name },
+        })
+      }
+    })
   },
 }

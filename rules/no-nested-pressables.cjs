@@ -5,9 +5,10 @@
  * React Native makes every Pressable and Touchable* one accessibility element, and iOS never looks inside one.
  * So VoiceOver users hear the card but can't reach the heart button on it.
  *
- * Left alone: an outer that is accessible={false}, that offers accessibilityActions, or that has a spread; an inner
- * that is hidden or accessible={false}; anything in between that may draw its children somewhere else, like Modal; and
- * files that iOS never uses.
+ * Left alone: an outer that is accessible={false}, that offers accessibilityActions, that has a spread, or that is an
+ * app's own component (it may be a plain view), unless `components` lists it; an inner that is hidden or
+ * accessible={false}; anything in between that may draw its children somewhere else, like Modal; and files that iOS
+ * never uses.
  *
  * Options: [{ components: ['Card'] }] adds an app's own pressable wrappers to the list.
  */
@@ -17,6 +18,7 @@ const {
   LAYOUT,
   baseName,
   elementName,
+  isAppOwn,
   isHidden,
   isInsideHidden,
   pressableVisitor,
@@ -56,18 +58,18 @@ function parentElement(node) {
 }
 
 /** True when iOS surely treats the element, with everything inside it, as one thing. */
-function isOneElement(element, name, isPressable) {
+function isOneElement(element, name, isOneWhenPlain) {
   const { hasSpread, nodes, values } = readProps(element)
   if (hasSpread || baseName(name) === ANDROID_ONLY || OTHER_WAYS_IN.some((prop) => nodes.has(prop))) return false
-  return isPressable(name) && !nodes.has('accessible') ? true : values.get('accessible') === true
+  return isOneWhenPlain(name) && !nodes.has('accessible') ? true : values.get('accessible') === true
 }
 
 /** The nearest element around this one that iOS does not look inside, or null. */
-function outerElement(element, isPressable) {
+function outerElement(element, isPressable, isOneWhenPlain) {
   for (let outer = parentElement(element); outer; outer = parentElement(outer)) {
     const name = elementName(outer.openingElement.name)
     if (!name || !(isPressable(name) || LAYOUT.has(baseName(name)))) return null
-    if (isOneElement(outer, name, isPressable)) return name
+    if (isOneElement(outer, name, isOneWhenPlain)) return name
   }
   return null
 }
@@ -97,11 +99,14 @@ module.exports = {
   },
   create(context) {
     if (NOT_IOS_FILE.test(context.filename)) return {}
-    return pressableVisitor(context.options[0]?.components ?? [], (elements, isPressable) => {
+    const components = context.options[0]?.components ?? []
+    return pressableVisitor(components, (elements, isPressable, imports) => {
+      const isListed = (name) => components.includes(name) || components.includes(baseName(name))
+      const isOneWhenPlain = (name) => isPressable(name) && (isListed(name) || !isAppOwn(name, imports))
       for (const { node, name } of elements) {
         if (!isPressable(name) || baseName(name) === ANDROID_ONLY || !isControl(node)) continue
         if (isInsideHidden(node, isHiddenOnIos)) continue
-        const parent = outerElement(node, isPressable)
+        const parent = outerElement(node, isPressable, isOneWhenPlain)
         if (parent) context.report({ node: node.openingElement, messageId: 'nested', data: { name, parent } })
       }
     })

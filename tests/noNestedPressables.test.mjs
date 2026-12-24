@@ -6,6 +6,7 @@ const nested = (name = 'Pressable', parent = 'Pressable') => ({ messageId: 'nest
 
 jsxTester().run('no-nested-pressables', rule, {
   valid: [
+    { name: "an app's own Pressable as the outer, which may be a plain view", code: `import { Pressable } from './ui'; <Pressable onPress={open}><Pressable onPress={like} /></Pressable>` },
     { name: 'an inner hidden on iOS, which is all this rule is about', code: '<Pressable onPress={open}><Pressable accessibilityElementsHidden onPress={like} /></Pressable>' },
     { name: 'an inner inside a view hidden on iOS', code: '<Pressable onPress={open}><View accessibilityElementsHidden><Pressable onPress={like} /></View></Pressable>' },
     { name: 'side by side', code: '<View><Pressable onPress={open} /><Pressable onPress={like} /></View>' },
@@ -33,6 +34,9 @@ jsxTester().run('no-nested-pressables', rule, {
     { name: 'a component the rule was not asked to check', code: '<Card onPress={open}><Pressable onPress={like} /></Card>' },
   ],
   invalid: [
+    { name: "an app's own Pressable as the outer, when the app lists it", code: `import { Pressable } from './ui'; <Pressable onPress={open}><Pressable onPress={like} /></Pressable>`, options: [{ components: ['Pressable'] }], errors: [nested()] },
+    { name: "an app's own Pressable as the inner", code: `import { Pressable } from './ui'; import { TouchableOpacity } from 'react-native'; <TouchableOpacity onPress={open}><Pressable onPress={like} /></TouchableOpacity>`, errors: [nested('Pressable', 'TouchableOpacity')] },
+    { name: 'the gesture handler Pressable as the outer', code: `import { Pressable } from 'react-native-gesture-handler'; <Pressable onPress={open}><Pressable onPress={like} /></Pressable>`, errors: [nested()] },
     { name: 'an inner hidden on Android only', code: '<Pressable onPress={open}><Pressable importantForAccessibility="no-hide-descendants" onPress={like} /></Pressable>', errors: [nested()] },
     { name: 'one per row of a list that may be missing', code: '<Pressable>{tags?.map((t) => <Pressable key={t} onPress={t.go} />)}</Pressable>', errors: [nested()] },
     { name: 'a file only iOS uses', filename: 'Card.ios.jsx', code: '<Pressable onPress={open}><Pressable onPress={like} /></Pressable>', errors: [nested()] },

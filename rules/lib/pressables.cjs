@@ -12,6 +12,9 @@ const PRESSABLES = [
   'TouchableNativeFeedback',
 ]
 
+/** Where the plain pressables come from. One imported from anywhere else is an app's own, with the same name. */
+const PRESSABLE_PACKAGES = new Set(['react-native', 'react-native-gesture-handler'])
+
 const COMPONENTS_SCHEMA = [
   {
     type: 'object',
@@ -77,6 +80,12 @@ function isInsideHidden(element, hides = isHidden) {
   return false
 }
 
+/** True when a component with this name comes from somewhere other than React Native, so what it does is not known. */
+function isAppOwn(name, imports) {
+  const from = imports.get(name.split('.')[0])
+  return Boolean(from) && !PRESSABLE_PACKAGES.has(from.source)
+}
+
 /** The component in Animated.createAnimatedComponent(Pressable), or null for any other expression. */
 function animatedSource(init) {
   if (init?.type !== 'CallExpression') return null
@@ -89,13 +98,21 @@ function animatedSource(init) {
 
 /**
  * Collects the elements and names of one file. A component is often used above the line that makes it, so
- * `check(elements, isPressable)` runs once the whole file has been read.
+ * `check(elements, isPressable, imports)` runs once the whole file has been read. `imports` says, for each imported
+ * name, which package it is from and what it is called there ('default' or '*' for a whole package).
  */
 function pressableVisitor(components, check) {
   const watched = new Set([...PRESSABLES, ...components])
   const animated = []
   const elements = []
+  const imports = new Map()
   return {
+    ImportDeclaration({ source, specifiers }) {
+      for (const { type, local, imported } of specifiers) {
+        const from = { ImportDefaultSpecifier: 'default', ImportNamespaceSpecifier: '*' }[type] ?? imported.name
+        imports.set(local.name, { source: source.value, imported: from })
+      }
+    },
     ImportSpecifier(node) {
       if (watched.has(node.imported.name)) watched.add(node.local.name)
     },
@@ -110,7 +127,7 @@ function pressableVisitor(components, check) {
     'Program:exit'() {
       const made = animated.filter(({ source }) => watched.has(source)).map(({ name }) => name)
       const pressables = new Set([...watched, ...made])
-      check(elements, (name) => pressables.has(name) || pressables.has(baseName(name)))
+      check(elements, (name) => pressables.has(name) || pressables.has(baseName(name)), imports)
     },
   }
 }
@@ -120,6 +137,7 @@ module.exports = {
   LAYOUT,
   baseName,
   elementName,
+  isAppOwn,
   isHidden,
   isInsideHidden,
   pressableVisitor,
