@@ -4,11 +4,30 @@
 
 No longer reported:
 
-- `pressable-role`: a part of an app's own component, such as `<Row.Pressable>`, which may set the role itself.
-- `no-nested-pressables`: an outer `Pressable` imported from the app's own files, which may be a plain view. Add its name
-  to `components` to check it again.
+- `pressable-role`: a part of an app's own component, such as `<Row.Pressable>` (and an animated version of it), which
+  may set the role itself.
+- `no-nested-pressables`: an outer `Pressable` imported from the app's own files (including through a renamed import or
+  `createAnimatedComponent`), which may be a plain view. Add its name to `components` to check it again.
+- `no-nested-pressables`: `TouchableNativeFeedback` exemptions now hold through renamed imports and
+  `createAnimatedComponent`.
+- `pressable-name` and `no-nested-pressables`: an app's own component called `View` (not imported from `react-native`)
+  is no longer treated as a React Native layout box.
+- `pressable-name`: blank text and comments inside an app's own pressable wrapper no longer count as children.
+- All three rules: a renamed import alias only matches that import (not unrelated `<Foo.Alias>` members, nor a
+  non-pressable imported as `Pressable`).
 
-Both were found by running all three rules of 0.3.0 over the source of 13 open-source React Native apps in December 2026.
+Fixed:
+
+- `pressable-name`: styling props such as `className`, `textStyle` and `labelStyle` no longer count as words that name
+  a control; `alt` names only `Image` and `ImageBackground`, not `Pressable` or `View`; `false` and empty template
+  literals no longer count as labels.
+- `pressable-role` and `pressable-name`: `asChild={false}` no longer counts as `asChild`.
+- `pressable-role`: `role` on an `asChild` parent no longer counts for `Touchable*` (which drops `role`), and
+  `Touchable*` / `TouchableWithoutFeedback` checks use the imported name (and follow `createAnimatedComponent`).
+- All three rules: `components` now matches dotted names (`UI.KeyCap`), renamed imports, `createAnimatedComponent`, and
+  components from app files consistently, and ES2022 string export names (`import { "Pressable" as Tap }`) are resolved.
+
+The first two were found by running all three rules of 0.3.0 over the source of 13 open-source React Native apps in December 2026.
 An AI assistant read up to 25 role and 25 name reports per app, and every nested report, against the source:
 
 | Rule | Reports | Read | Right | Wrong | Unclear |

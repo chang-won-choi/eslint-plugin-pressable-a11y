@@ -12,22 +12,37 @@
  * Static checks can't see whether a chip's selected state or a busy state is set; tests cover those.
  */
 
-const PRESSABLES = [
+const PRESSABLE_SET = new Set([
   'Pressable',
   'TouchableOpacity',
   'TouchableHighlight',
   'TouchableWithoutFeedback',
   'TouchableNativeFeedback',
-]
+])
 const ROLE_PROPS = new Set(['accessibilityRole', 'role'])
+const ACCESSIBILITY_ROLE_ONLY = new Set(['accessibilityRole'])
 /** Where the plain pressables come from. */
 const PRESSABLE_PACKAGES = new Set(['react-native', 'react-native-gesture-handler'])
+
+/** The exported name of an ImportSpecifier, whether an identifier or an ES2022 string literal. */
+const importName = (node) => (node.type === 'Literal' ? node.value : node.name)
 
 /** "Pressable" or "RN.Pressable"; null for names this rule never matches (namespaces like svg:path). */
 function elementName(node) {
   if (node.type === 'JSXIdentifier') return node.name
   if (node.type === 'JSXMemberExpression') {
     const object = elementName(node.object)
+    return object ? `${object}.${node.property.name}` : null
+  }
+  return null
+}
+
+/** "Pressable" or "UI.KeyCap" from a JS expression; null for computed or other expressions. */
+function memberName(node) {
+  if (!node) return null
+  if (node.type === 'Identifier') return node.name
+  if (node.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier') {
+    const object = memberName(node.object)
     return object ? `${object}.${node.property.name}` : null
   }
   return null
@@ -64,9 +79,38 @@ function animatedSource(init) {
   const { callee } = init
   const called = callee.type === 'MemberExpression' ? callee.property : callee
   if (called.type !== 'Identifier' || called.name !== 'createAnimatedComponent') return null
-  const source = init.arguments[0]
-  if (source?.type === 'Identifier') return source.name
-  return source?.type === 'MemberExpression' && source.property.type === 'Identifier' ? source.property.name : null
+  return memberName(init.arguments[0])
+}
+
+/** Unwraps local createAnimatedComponent wrappers back to the underlying component name. */
+function unwrapAnimated(name, animated) {
+  let current = name
+  const seen = new Set()
+  while (!current.includes('.') && animated.has(current) && !seen.has(current)) {
+    seen.add(current)
+    current = animated.get(current)
+  }
+  return current
+}
+
+/** Resolves a JSX element name through createAnimatedComponent and imports. */
+function resolvePressable(name, custom, imports, animated) {
+  const raw = unwrapAnimated(name, animated)
+  const dot = raw.indexOf('.')
+  if (dot === -1) {
+    const from = imports.get(raw)
+    const exported = from && from.imported !== 'default' && from.imported !== '*' ? from.imported : raw
+    return { isChecked: custom.has(exported) || PRESSABLE_SET.has(exported), nativeName: exported }
+  }
+  const root = raw.slice(0, dot)
+  const rest = raw.slice(dot + 1)
+  const leaf = baseName(raw)
+  const from = imports.get(root)
+  const canonical = from && from.imported !== 'default' && from.imported !== '*' ? `${from.imported}.${rest}` : raw
+  const isCustom = custom.has(canonical) || custom.has(leaf)
+  // <Row.Pressable> from an app's own Row is that app's component, and may set the role itself.
+  const isAppPart = Boolean(from) && !PRESSABLE_PACKAGES.has(from.source)
+  return { isChecked: isCustom || (PRESSABLE_SET.has(leaf) && !isAppPart), nativeName: leaf }
 }
 
 /** True when accessibilityRole / role carries a non-empty value (not "", null, false, or undefined). */
@@ -86,26 +130,29 @@ function hasRoleValue(attribute) {
 }
 
 /** True when a role is among the attributes, or a spread that may carry one. */
-const carriesRole = ({ attributes }) =>
+const carriesRole = ({ attributes }, props = ROLE_PROPS) =>
   attributes.some(
     (attribute) =>
-      attribute.type === 'JSXSpreadAttribute' || (ROLE_PROPS.has(attribute.name.name) && hasRoleValue(attribute))
+      attribute.type === 'JSXSpreadAttribute' || (props.has(attribute.name.name) && hasRoleValue(attribute))
   )
 
 /**
  * A parent with asChild hands its props to the pressable: expo-router's <Link asChild> gives it role="link". The
- * Touchable* components drop role, so for them the parent has to show a role of its own.
+ * Touchable* components drop role, so for them the parent has to show accessibilityRole (or a spread).
  */
-function mayGetRoleFromParent({ parent }, name) {
+function mayGetRoleFromParent({ parent }, nativeName) {
   if (parent.type !== 'JSXElement') return false
   const { openingElement } = parent
-  const isAsChild = openingElement.attributes.some((attribute) => attribute.name?.name === 'asChild')
-  return isAsChild && (!baseName(name).startsWith('Touchable') || carriesRole(openingElement))
+  const asChild = openingElement.attributes.findLast(
+    (attribute) => attribute.type === 'JSXAttribute' && attribute.name.name === 'asChild'
+  )
+  if (!asChild || staticValue(asChild) !== true) return false
+  return !nativeName.startsWith('Touchable') || carriesRole(openingElement, ACCESSIBILITY_ROLE_ONLY)
 }
 
 /** TouchableWithoutFeedback draws nothing itself: it turns its one child into the control, and that keeps its role. */
-function mayGetRoleFromChild({ children }, name) {
-  if (baseName(name) !== 'TouchableWithoutFeedback') return false
+function mayGetRoleFromChild({ children }, nativeName) {
+  if (nativeName !== 'TouchableWithoutFeedback') return false
   return children.some((child) => child.type === 'JSXElement' && carriesRole(child.openingElement))
 }
 
@@ -128,38 +175,39 @@ module.exports = {
     },
   },
   create(context) {
-    const watched = new Set([...PRESSABLES, ...(context.options[0]?.components ?? [])])
-    const animated = []
-    const appParts = new Set()
+    const custom = new Set(context.options[0]?.components ?? [])
+    const animated = new Map()
+    const imports = new Map()
     const unlabelled = []
     return {
       ImportDeclaration({ source, specifiers }) {
-        if (!PRESSABLE_PACKAGES.has(source.value)) for (const { local } of specifiers) appParts.add(local.name)
-      },
-      ImportSpecifier(node) {
-        if (watched.has(node.imported.name)) watched.add(node.local.name)
+        for (const { type, local, imported } of specifiers) {
+          const from =
+            type === 'ImportDefaultSpecifier'
+              ? 'default'
+              : type === 'ImportNamespaceSpecifier'
+                ? '*'
+                : importName(imported)
+          imports.set(local.name, { source: source.value, imported: from })
+        }
       },
       VariableDeclarator(node) {
         const source = node.id.type === 'Identifier' ? animatedSource(node.init) : null
-        if (source) animated.push({ name: node.id.name, source })
+        if (source) animated.set(node.id.name, source)
       },
       JSXOpeningElement(node) {
         const name = elementName(node.name)
         if (!name || carriesRole(node)) return
-        if (mayGetRoleFromParent(node.parent, name) || mayGetRoleFromChild(node.parent, name)) return
         const props = new Map(node.attributes.map((attribute) => [attribute.name.name, staticValue(attribute)]))
         if (!isLeftOut(props)) unlabelled.push({ node, name })
       },
       // A component is often used above the line that makes it, so names are matched once the file has been read.
       'Program:exit'() {
-        const made = animated.filter(({ source }) => watched.has(source)).map(({ name }) => name)
-        const checked = new Set([...watched, ...made])
         for (const { node, name } of unlabelled) {
-          // <Row.Pressable> from an app's own Row is that app's component, and may set the role itself.
-          const isAppPart = name.includes('.') && appParts.has(name.split('.')[0])
-          if (checked.has(name) || (checked.has(baseName(name)) && !isAppPart)) {
-            context.report({ node, messageId: 'missingRole', data: { name } })
-          }
+          const { isChecked, nativeName } = resolvePressable(name, custom, imports, animated)
+          if (!isChecked) continue
+          if (mayGetRoleFromParent(node.parent, nativeName) || mayGetRoleFromChild(node.parent, nativeName)) continue
+          context.report({ node, messageId: 'missingRole', data: { name } })
         }
       },
     }

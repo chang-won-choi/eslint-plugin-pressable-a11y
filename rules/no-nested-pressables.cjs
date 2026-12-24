@@ -15,10 +15,7 @@
 
 const {
   COMPONENTS_SCHEMA,
-  LAYOUT,
-  baseName,
   elementName,
-  isAppOwn,
   isHidden,
   isInsideHidden,
   pressableVisitor,
@@ -58,18 +55,20 @@ function parentElement(node) {
 }
 
 /** True when iOS surely treats the element, with everything inside it, as one thing. */
-function isOneElement(element, name, isOneWhenPlain) {
+function isOneElement(element, info, isOneWhenPlain) {
   const { hasSpread, nodes, values } = readProps(element)
-  if (hasSpread || baseName(name) === ANDROID_ONLY || OTHER_WAYS_IN.some((prop) => nodes.has(prop))) return false
-  return isOneWhenPlain(name) && !nodes.has('accessible') ? true : values.get('accessible') === true
+  if (hasSpread || info.nativeName === ANDROID_ONLY || OTHER_WAYS_IN.some((prop) => nodes.has(prop))) return false
+  return isOneWhenPlain(info) && !nodes.has('accessible') ? true : values.get('accessible') === true
 }
 
 /** The nearest element around this one that iOS does not look inside, or null. */
-function outerElement(element, isPressable, isOneWhenPlain) {
+function outerElement(element, resolve, isLayout, isOneWhenPlain) {
   for (let outer = parentElement(element); outer; outer = parentElement(outer)) {
     const name = elementName(outer.openingElement.name)
-    if (!name || !(isPressable(name) || LAYOUT.has(baseName(name)))) return null
-    if (isOneElement(outer, name, isOneWhenPlain)) return name
+    if (!name) return null
+    const info = resolve(name)
+    if (!(info.isPressable || isLayout(name))) return null
+    if (isOneElement(outer, info, isOneWhenPlain)) return name
   }
   return null
 }
@@ -100,13 +99,13 @@ module.exports = {
   create(context) {
     if (NOT_IOS_FILE.test(context.filename)) return {}
     const components = context.options[0]?.components ?? []
-    return pressableVisitor(components, (elements, isPressable, imports) => {
-      const isListed = (name) => components.includes(name) || components.includes(baseName(name))
-      const isOneWhenPlain = (name) => isPressable(name) && (isListed(name) || !isAppOwn(name, imports))
+    return pressableVisitor(components, (elements, resolve, { isLayout }) => {
+      const isOneWhenPlain = (info) => info.isPressable && (info.isCustom || !info.isAppOwn)
       for (const { node, name } of elements) {
-        if (!isPressable(name) || baseName(name) === ANDROID_ONLY || !isControl(node)) continue
+        const info = resolve(name)
+        if (!info.isPressable || info.nativeName === ANDROID_ONLY || !isControl(node)) continue
         if (isInsideHidden(node, isHiddenOnIos)) continue
-        const parent = outerElement(node, isPressable, isOneWhenPlain)
+        const parent = outerElement(node, resolve, isLayout, isOneWhenPlain)
         if (parent) context.report({ node: node.openingElement, messageId: 'nested', data: { name, parent } })
       }
     })

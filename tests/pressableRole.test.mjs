@@ -74,6 +74,37 @@ tester.run('pressable-role', rule, {
       code: '<Bar.Button onPress={go} />',
       options: [{ components: ['Foo.Button'] }],
     },
+    // (5) imported name, not local name
+    {
+      name: 'a renamed TouchableWithoutFeedback whose child view has a role',
+      code: `import { TouchableWithoutFeedback as TWF } from 'react-native'; <TWF onPress={go}><View accessibilityRole="button"><Text>Go</Text></View></TWF>`,
+    },
+    {
+      name: 'an animated renamed TouchableWithoutFeedback whose child view has a role',
+      code: `import { TouchableWithoutFeedback as TWF } from 'react-native'; const A = () => <Fade onPress={go}><View role="button"><Text>Go</Text></View></Fade>; const Fade = Animated.createAnimatedComponent(TWF);`,
+    },
+    {
+      name: 'a Pressable renamed to start with Touchable inside an asChild Link',
+      code: `import { Pressable as TouchableCard } from 'react-native'; <Link href="/a" asChild><TouchableCard><Text>Go</Text></TouchableCard></Link>`,
+    },
+    // (6) app-own exemption through createAnimatedComponent
+    {
+      name: "an animated version of a part of an app's own component",
+      code: `import Row from './Row'; const AnimRowPressable = Animated.createAnimatedComponent(Row.Pressable); <AnimRowPressable onPress={go} />`,
+    },
+    // (9) alias counts only for its import, and string export names do not crash
+    {
+      name: 'a member sharing the name of a renamed pressable import',
+      code: `import { Pressable as Tap } from 'react-native'; const Foo = { Tap: () => null }; <Foo.Tap onPress={go} />`,
+    },
+    {
+      name: 'a non-pressable imported under the name Pressable',
+      code: `import { View as Pressable } from 'react-native'; <Pressable onPress={go} />`,
+    },
+    {
+      name: 'a string export name import does not crash',
+      code: `import { "a-b" as Foo } from './mod'; <Pressable role="button"><Foo /></Pressable>`,
+    },
   ],
   invalid: [
     { name: 'a member of React Native itself', code: `import * as RN from 'react-native'; <RN.Pressable><Text>Go</Text></RN.Pressable>`, errors: [{ messageId: 'missingRole' }] },
@@ -156,6 +187,58 @@ tester.run('pressable-role', rule, {
       code: '<Foo.Button onPress={go} />',
       options: [{ components: ['Foo.Button'] }],
       errors: [missing('Foo.Button')],
+    },
+    // (2)(3) components option in every README form, also from an app file
+    {
+      name: 'a custom component used as a member of an app import',
+      code: `import * as UI from './ui'; <UI.KeyCap onPress={go} />`,
+      options: [{ components: ['KeyCap'] }],
+      errors: [missing('UI.KeyCap')],
+    },
+    {
+      name: 'a custom component renamed on import from an app file',
+      code: `import { KeyCap as Cap } from './ui'; <Cap onPress={go} />`,
+      options: [{ components: ['KeyCap'] }],
+      errors: [missing('Cap')],
+    },
+    {
+      name: 'a dotted custom component whose root is renamed on import',
+      code: `import { UI as Kit } from './ui'; <Kit.KeyCap onPress={go} />`,
+      options: [{ components: ['UI.KeyCap'] }],
+      errors: [missing('Kit.KeyCap')],
+    },
+    {
+      name: 'an animated version of a dotted custom component',
+      code: `import * as UI from './ui'; const Fade = Animated.createAnimatedComponent(UI.KeyCap); <Fade onPress={go} />`,
+      options: [{ components: ['UI.KeyCap'] }],
+      errors: [missing('Fade')],
+    },
+    // (5) asChild={false}, Touchable* drops role, imported name
+    {
+      name: 'a parent with asChild={false} does not pass a role',
+      code: '<Link href="/a" asChild={false}><Pressable><Text>Go</Text></Pressable></Link>',
+      errors: [missing('Pressable')],
+    },
+    {
+      name: 'a touchable whose asChild parent only has role, which Touchable* drops',
+      code: '<Link href="/a" asChild role="link"><TouchableOpacity><Text>Go</Text></TouchableOpacity></Link>',
+      errors: [missing('TouchableOpacity')],
+    },
+    {
+      name: 'a renamed TouchableOpacity inside an asChild Link',
+      code: `import { TouchableOpacity as Touch } from 'react-native'; <Link href="/a" asChild><Touch><Text>Go</Text></Touch></Link>`,
+      errors: [missing('Touch')],
+    },
+    {
+      name: 'an animated renamed TouchableOpacity inside an asChild Link',
+      code: `import { TouchableOpacity as Touch } from 'react-native'; const A = () => <Link href="/a" asChild><Fade><Text>Go</Text></Fade></Link>; const Fade = Animated.createAnimatedComponent(Touch);`,
+      errors: [missing('Fade')],
+    },
+    // (9) string export name for a pressable
+    {
+      name: 'a pressable imported via a string export name',
+      code: `import { "Pressable" as Tap } from 'react-native'; <Tap onPress={go} />`,
+      errors: [missing('Tap')],
     },
   ],
 })

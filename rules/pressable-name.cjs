@@ -13,22 +13,23 @@
 
 const {
   COMPONENTS_SCHEMA,
-  LAYOUT,
-  baseName,
   elementName,
-  isAppOwn,
   isHidden,
   isInsideHidden,
   pressableVisitor,
   readProps,
 } = require('./lib/pressables.cjs')
 
-const LABEL_PROPS = ['accessibilityLabel', 'aria-label', 'alt']
+const LABEL_PROPS = ['accessibilityLabel', 'aria-label']
+const IMAGE_LABEL_PROPS = [...LABEL_PROPS, 'alt']
 /** These name the element, or are read aloud with it, in ways this rule can't check. */
 const OTHER_NAME_PROPS = ['accessibilityLabelledBy', 'aria-labelledby', 'accessibilityValue', 'aria-valuetext']
 /** An app's own component that is handed words may draw or say them. */
 const WORDS_PROP = /label|title|text|name$|children/i
 const ICON_WORDS_PROP = /label|title|text|children/i
+/** Styling and layout props are not words, even when their name includes "text", "label" or "name". */
+const STYLE_PROP =
+  /(?:(?:class|style)Names?$|Styles?$|Colors?$|Sizes?$|Font(?:Size|Weight|Family)?$|Align(?:Vertical)?$|Weight$|Lines$|Transform$|Decoration(?:Line|Style|Color)?$|Position$|Placement$|Variant$|Gap$|Padding$|Margin$|Opacity$|Width$|Height$)/i
 
 const IMAGES = new Map([
   ['react-native', new Set(['Image', 'ImageBackground'])],
@@ -99,20 +100,27 @@ function returnedValue({ body }) {
   return straight && last?.type === 'ReturnStatement' ? last.argument : null
 }
 
-function isEmptyLabel(attribute) {
-  if (attribute.value?.type === 'JSXExpressionContainer') {
-    const { expression } = attribute.value
-    if (expression.type === 'Identifier') return expression.name === 'undefined'
-    return expression.type === 'Literal' && !String(expression.value ?? '').trim()
+/** True when a label prop carries a non-empty value (not "", null, false, true, or undefined). */
+function hasTextValue(attribute) {
+  const value = attribute.value
+  if (!value) return false
+  if (value.type === 'Literal') return typeof value.value === 'string' && value.value.trim().length > 0
+  if (value.type !== 'JSXExpressionContainer') return false
+  const expr = value.expression
+  if (expr.type === 'JSXEmptyExpression') return false
+  if (expr.type === 'Literal') return typeof expr.value === 'string' && expr.value.trim().length > 0
+  if (expr.type === 'Identifier' && expr.name === 'undefined') return false
+  if (expr.type === 'TemplateLiteral' && expr.expressions.length === 0) {
+    return (expr.quasis[0]?.value.cooked ?? '').trim().length > 0
   }
-  return !attribute.value || (attribute.value.type === 'Literal' && !attribute.value.value.trim())
+  return true
 }
 
 /** True when the attributes give a name, or may give one. */
-function mayHaveName({ hasSpread, nodes }) {
+function mayHaveName({ hasSpread, nodes }, labelProps = LABEL_PROPS) {
   return (
     hasSpread ||
-    LABEL_PROPS.some((prop) => nodes.has(prop) && !isEmptyLabel(nodes.get(prop))) ||
+    labelProps.some((prop) => nodes.has(prop) && hasTextValue(nodes.get(prop))) ||
     OTHER_NAME_PROPS.some((prop) => nodes.has(prop))
   )
 }
@@ -121,32 +129,60 @@ function mayHaveName({ hasSpread, nodes }) {
 function mayGetNameFromParent({ parent }) {
   if (parent.type !== 'JSXElement') return false
   const props = readProps(parent)
-  return props.nodes.has('asChild') && mayHaveName(props)
+  return props.values.get('asChild') === true && mayHaveName(props)
 }
 
-const hasProp = ({ nodes }, pattern) => [...nodes.keys()].some((prop) => pattern.test(prop))
+const hasWordsProp = ({ nodes }, pattern) =>
+  [...nodes.keys()].some((prop) => pattern.test(prop) && !STYLE_PROP.test(prop))
+
+const isBlankChild = (child) =>
+  (child.type === 'JSXText' && !child.value.trim()) ||
+  (child.type === 'JSXExpressionContainer' && child.expression.type === 'JSXEmptyExpression')
+
+const hasChildren = (node) => node.children.some((child) => !isBlankChild(child))
 
 /** Reads what is inside elements, given what this file imports. */
-function contentReader(imports) {
+function contentReader(imports, isLayout, unwrap) {
+  function isImage(name) {
+    const raw = unwrap(name)
+    const [root, ...members] = raw.split('.')
+    const from = imports.get(root)
+    if (from && members.length === 0) return Boolean(IMAGES.get(from.source)?.has(from.imported))
+    if (from?.imported === '*' && members.length === 1) return Boolean(IMAGES.get(from.source)?.has(members[0]))
+    if (
+      members.length === 1 &&
+      (members[0] === 'Image' || members[0] === 'ImageBackground') &&
+      (!from
+        ? root === 'Animated'
+        : (from.imported === 'Animated' && from.source === 'react-native') ||
+          (from.imported === 'default' && from.source === 'react-native-reanimated'))
+    ) {
+      return true
+    }
+    return false
+  }
+
   function componentKind(name, props) {
-    const [root, ...members] = name.split('.')
+    if (isImage(name)) return PICTURE
+    const raw = unwrap(name)
+    const [root, ...members] = raw.split('.')
     const from = imports.get(root)
     if (from && members.length === 0) {
       const kind = importedKind(from.source, from.imported)
       if (kind === PICTURE) return PICTURE
     }
     if (from?.imported === '*' && members.length === 1) return importedKind(from.source, members[0])
-    if (name === 'Animated.Image') return PICTURE
-    return isIconName(name) && members.length === 0 && !hasProp(props, ICON_WORDS_PROP) ? PICTURE : UNKNOWN
+    return isIconName(name) && members.length === 0 && !hasWordsProp(props, ICON_WORDS_PROP) ? PICTURE : UNKNOWN
   }
 
   function elementKind(element) {
     const name = elementName(element.openingElement.name)
     if (!name) return UNKNOWN
     const props = readProps(element)
-    if (mayHaveName(props) || props.nodes.has('children')) return UNKNOWN
+    const labelProps = isImage(name) ? IMAGE_LABEL_PROPS : LABEL_PROPS
+    if (mayHaveName(props, labelProps) || props.nodes.has('children')) return UNKNOWN
     const inside = childrenKind(element)
-    if (LAYOUT.has(baseName(name))) return inside
+    if (isLayout(name)) return inside
     return componentKind(name, props) === PICTURE ? together([PICTURE, inside]) : UNKNOWN
   }
 
@@ -205,18 +241,18 @@ module.exports = {
   },
   create(context) {
     const components = context.options[0]?.components ?? []
-    const custom = new Set(components)
 
     /** An app's own wrapper may build its name from its other props, so it needs a closer look. */
-    const mayNameItself = (node, props) => node.children.length === 0 || hasProp(props, WORDS_PROP)
+    const mayNameItself = (node, props) => !hasChildren(node) || hasWordsProp(props, WORDS_PROP)
 
-    return pressableVisitor(components, (elements, isPressable, imports) => {
-      const isOwn = (name) => custom.has(name) || custom.has(baseName(name)) || isAppOwn(name, imports)
-      const pressableKind = contentReader(imports)
+    return pressableVisitor(components, (elements, resolve, { imports, isLayout, unwrap }) => {
+      const isOwn = (info) => (info.isCustom && !info.isFromRN) || info.isAppOwn
+      const pressableKind = contentReader(imports, isLayout, unwrap)
       for (const { node, name } of elements) {
-        if (!isPressable(name)) continue
+        const info = resolve(name)
+        if (!info.isPressable) continue
         const props = readProps(node)
-        if (mayHaveName(props) || props.nodes.has('children') || (isOwn(name) && mayNameItself(node, props))) continue
+        if (mayHaveName(props) || props.nodes.has('children') || (isOwn(info) && mayNameItself(node, props))) continue
         if (props.values.get('accessible') === false || isHidden(props) || isInsideHidden(node)) continue
         const kind = pressableKind(node)
         if (kind === UNKNOWN || mayGetNameFromParent(node)) continue
