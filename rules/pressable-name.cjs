@@ -13,6 +13,7 @@
 
 const {
   COMPONENTS_SCHEMA,
+  asChildParent,
   elementName,
   isHidden,
   isInsideHidden,
@@ -21,15 +22,13 @@ const {
 } = require('./lib/pressables.cjs')
 
 const LABEL_PROPS = ['accessibilityLabel', 'aria-label']
-const IMAGE_LABEL_PROPS = [...LABEL_PROPS, 'alt']
+/** An image says its alt, and an app's own component may. React Native's pressables and views drop it. */
+const LABEL_PROPS_AND_ALT = [...LABEL_PROPS, 'alt']
 /** These name the element, or are read aloud with it, in ways this rule can't check. */
 const OTHER_NAME_PROPS = ['accessibilityLabelledBy', 'aria-labelledby', 'accessibilityValue', 'aria-valuetext']
-/** An app's own component that is handed words may draw or say them. */
-const WORDS_PROP = /label|title|text|name$|children/i
+/** An app's own component that is handed words, or a style for them, may draw or say them. A class name says nothing. */
+const WORDS_PROP = /label|title|text|children|(?<!class)name$/i
 const ICON_WORDS_PROP = /label|title|text|children/i
-/** Styling and layout props are not words, even when their name includes "text", "label" or "name". */
-const STYLE_PROP =
-  /(?:(?:class|style)Names?$|Styles?$|Colors?$|Sizes?$|Font(?:Size|Weight|Family)?$|Align(?:Vertical)?$|Weight$|Lines$|Transform$|Decoration(?:Line|Style|Color)?$|Position$|Placement$|Variant$|Gap$|Padding$|Margin$|Opacity$|Width$|Height$)/i
 
 const IMAGES = new Map([
   ['react-native', new Set(['Image', 'ImageBackground'])],
@@ -126,14 +125,12 @@ function mayHaveName({ hasSpread, nodes }, labelProps = LABEL_PROPS) {
 }
 
 /** A parent with asChild (<Link asChild>) hands its own props to the pressable. */
-function mayGetNameFromParent({ parent }) {
-  if (parent.type !== 'JSXElement') return false
-  const props = readProps(parent)
-  return props.values.get('asChild') === true && mayHaveName(props)
+function mayGetNameFromParent(element) {
+  const parent = asChildParent(element)
+  return parent !== null && mayHaveName(readProps(parent))
 }
 
-const hasWordsProp = ({ nodes }, pattern) =>
-  [...nodes.keys()].some((prop) => pattern.test(prop) && !STYLE_PROP.test(prop))
+const hasProp = ({ nodes }, pattern) => [...nodes.keys()].some((prop) => pattern.test(prop))
 
 const isBlankChild = (child) =>
   (child.type === 'JSXText' && !child.value.trim()) ||
@@ -172,14 +169,14 @@ function contentReader(imports, isLayout, unwrap) {
       if (kind === PICTURE) return PICTURE
     }
     if (from?.imported === '*' && members.length === 1) return importedKind(from.source, members[0])
-    return isIconName(name) && members.length === 0 && !hasWordsProp(props, ICON_WORDS_PROP) ? PICTURE : UNKNOWN
+    return isIconName(name) && members.length === 0 && !hasProp(props, ICON_WORDS_PROP) ? PICTURE : UNKNOWN
   }
 
   function elementKind(element) {
     const name = elementName(element.openingElement.name)
     if (!name) return UNKNOWN
     const props = readProps(element)
-    const labelProps = isImage(name) ? IMAGE_LABEL_PROPS : LABEL_PROPS
+    const labelProps = isLayout(name) ? LABEL_PROPS : LABEL_PROPS_AND_ALT
     if (mayHaveName(props, labelProps) || props.nodes.has('children')) return UNKNOWN
     const inside = childrenKind(element)
     if (isLayout(name)) return inside
@@ -243,16 +240,16 @@ module.exports = {
     const components = context.options[0]?.components ?? []
 
     /** An app's own wrapper may build its name from its other props, so it needs a closer look. */
-    const mayNameItself = (node, props) => !hasChildren(node) || hasWordsProp(props, WORDS_PROP)
+    const mayNameItself = (node, props) => !hasChildren(node) || hasProp(props, WORDS_PROP)
 
     return pressableVisitor(components, (elements, resolve, { imports, isLayout, unwrap }) => {
-      const isOwn = (info) => (info.isCustom && !info.isFromRN) || info.isAppOwn
       const pressableKind = contentReader(imports, isLayout, unwrap)
       for (const { node, name } of elements) {
-        const info = resolve(name)
-        if (!info.isPressable) continue
+        const { isPressable, isOwn } = resolve(name)
+        if (!isPressable) continue
         const props = readProps(node)
-        if (mayHaveName(props) || props.nodes.has('children') || (isOwn(info) && mayNameItself(node, props))) continue
+        if (mayHaveName(props, isOwn ? LABEL_PROPS_AND_ALT : LABEL_PROPS) || props.nodes.has('children')) continue
+        if (isOwn && mayNameItself(node, props)) continue
         if (props.values.get('accessible') === false || isHidden(props) || isInsideHidden(node)) continue
         const kind = pressableKind(node)
         if (kind === UNKNOWN || mayGetNameFromParent(node)) continue

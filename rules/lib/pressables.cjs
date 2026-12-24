@@ -27,14 +27,19 @@ const COMPONENTS_SCHEMA = [
 
 /** Elements that only lay out what is inside them, so a screen reader sees straight through to the children. */
 const LAYOUT_PACKAGES = new Map([
-  ['View', new Set(['react-native', 'react-native-reanimated'])],
+  ['View', new Set(['react-native', 'react-native-reanimated', 'tamagui', '@tamagui/core'])],
   ['SafeAreaView', new Set(['react-native', 'react-native-safe-area-context'])],
-  ['ScrollView', new Set(['react-native', 'react-native-reanimated', 'react-native-gesture-handler'])],
+  ['ScrollView', new Set(['react-native', 'react-native-reanimated', 'react-native-gesture-handler', 'tamagui'])],
   ['KeyboardAvoidingView', new Set(['react-native', 'react-native-keyboard-controller'])],
-  ['LinearGradient', new Set(['expo-linear-gradient', 'react-native-linear-gradient'])],
+  [
+    'LinearGradient',
+    new Set(['expo-linear-gradient', 'react-native-linear-gradient', 'tamagui/linear-gradient', '@tamagui/linear-gradient']),
+  ],
   ['BlurView', new Set(['expo-blur', '@react-native-community/blur'])],
   ['Fragment', new Set(['react'])],
 ])
+/** Packages whose default export holds their components: Animated.View, React.Fragment. */
+const DEFAULT_HOLDS_ALL = new Set(['react', 'react-native', 'react-native-reanimated'])
 
 /** The exported name of an ImportSpecifier, whether an identifier or an ES2022 string literal. */
 const importName = (node) => (node.type === 'Literal' ? node.value : node.name)
@@ -89,6 +94,19 @@ function isHidden({ values }) {
   )
 }
 
+/** True when the element hands its props to its child and draws nothing itself, or may do so. */
+const isAsChild = ({ nodes, values }) => nodes.has('asChild') && values.get('asChild') !== false
+
+/** What an element that stands in a condition is a child of: <Link asChild>{ready && <Pressable />}</Link>. */
+const CONDITIONS = new Set(['JSXExpressionContainer', 'LogicalExpression', 'ConditionalExpression'])
+
+/** The parent with asChild that hands its props to this element, or null. */
+function asChildParent(element) {
+  let { parent } = element
+  while (CONDITIONS.has(parent.type)) parent = parent.parent
+  return parent.type === 'JSXElement' && isAsChild(readProps(parent)) ? parent : null
+}
+
 function isInsideHidden(element, hides = isHidden) {
   for (let node = element.parent; node; node = node.parent) {
     if (node.type === 'JSXElement' && hides(readProps(node))) return true
@@ -129,7 +147,7 @@ function isLayoutElement(name, imports, animated, locals) {
     const isNamespace =
       from.imported === '*' ||
       (from.imported === 'Animated' && from.source === 'react-native') ||
-      (from.imported === 'default' && (from.source === 'react-native-reanimated' || from.source === 'react'))
+      (from.imported === 'default' && DEFAULT_HOLDS_ALL.has(from.source))
     return isNamespace && Boolean(LAYOUT_PACKAGES.get(members[0])?.has(from.source))
   }
   if (members.length === 2 && from.imported === '*' && from.source === 'react-native' && members[0] === 'Animated') {
@@ -138,29 +156,23 @@ function isLayoutElement(name, imports, animated, locals) {
   return false
 }
 
-/** Resolves a JSX element name through createAnimatedComponent and imports to its pressable identity. */
-function resolveElement(name, custom, imports, animated) {
+/**
+ * What a JSX name stands for, seen through createAnimatedComponent and imports. `components` may list a component by
+ * the name in the JSX or by the name it is exported under. <Table.Row> is not a listed Row, because it is a part of
+ * Table; <UI.Row> is, when UI is everything a file exports (import * as UI). `isOwn` is false only for React Native's
+ * own pressables: any other component may do more than its name says.
+ */
+function resolveElement(name, { custom, imports, animated, locals }) {
   const raw = unwrapAnimated(name, animated)
-  const dot = raw.indexOf('.')
-  if (dot === -1) {
-    const from = imports.get(raw)
-    const exported = from && from.imported !== 'default' && from.imported !== '*' ? from.imported : raw
-    const isCustom = custom.has(exported)
-    const isBuiltIn = PRESSABLE_SET.has(exported)
-    const isFromRN = Boolean(from) && PRESSABLE_PACKAGES.has(from.source)
-    const isAppOwn = Boolean(from) && !PRESSABLE_PACKAGES.has(from.source)
-    return { isPressable: isCustom || isBuiltIn, isCustom, isBuiltIn, isFromRN, isAppOwn, nativeName: exported }
-  }
-  const root = raw.slice(0, dot)
-  const rest = raw.slice(dot + 1)
-  const leaf = baseName(raw)
+  const [root, ...members] = raw.split('.')
   const from = imports.get(root)
-  const canonical = from && from.imported !== 'default' && from.imported !== '*' ? `${from.imported}.${rest}` : raw
-  const isCustom = custom.has(canonical) || custom.has(leaf)
-  const isBuiltIn = PRESSABLE_SET.has(leaf)
-  const isFromRN = Boolean(from) && PRESSABLE_PACKAGES.has(from.source)
-  const isAppOwn = Boolean(from) && !PRESSABLE_PACKAGES.has(from.source)
-  return { isPressable: isCustom || isBuiltIn, isCustom, isBuiltIn, isFromRN, isAppOwn, nativeName: leaf }
+  const exportedRoot = from && from.imported !== 'default' && from.imported !== '*' ? from.imported : root
+  const nativeName = members.at(-1) ?? exportedRoot
+  const exported = from?.imported === '*' && members.length === 1 ? nativeName : [exportedRoot, ...members].join('.')
+  const isCustom = [name, raw, exported].some((known) => custom.has(known))
+  const isPlainName = PRESSABLE_SET.has(nativeName)
+  const isAppOwn = from ? !PRESSABLE_PACKAGES.has(from.source) : members.length === 0 && locals.has(root)
+  return { isPressable: isCustom || isPlainName, isCustom, isOwn: isAppOwn || !isPlainName, nativeName }
 }
 
 /**
@@ -203,7 +215,7 @@ function pressableVisitor(components, check) {
       if (name) elements.push({ node, name })
     },
     'Program:exit'() {
-      const resolve = (name) => resolveElement(name, custom, imports, animated)
+      const resolve = (name) => resolveElement(name, { custom, imports, animated, locals })
       const isLayout = (name) => isLayoutElement(name, imports, animated, locals)
       const unwrap = (name) => unwrapAnimated(name, animated)
       check(elements, resolve, { imports, isLayout, unwrap })
@@ -213,8 +225,9 @@ function pressableVisitor(components, check) {
 
 module.exports = {
   COMPONENTS_SCHEMA,
-  baseName,
+  asChildParent,
   elementName,
+  isAsChild,
   isHidden,
   isInsideHidden,
   pressableVisitor,

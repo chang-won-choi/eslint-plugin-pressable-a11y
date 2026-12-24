@@ -79,6 +79,9 @@ jsxTester().run('no-nested-pressables', rule, {
       name: 'a string export name import does not crash',
       code: `import { "a-b" as Foo } from './mod'; <Foo><Pressable onPress={like} /></Foo>`,
     },
+    { name: 'a Pressable made in the same file as the outer, which may be a plain view', code: 'const Pressable = (props) => <View {...props} />; <Pressable onPress={open}><TouchableOpacity onPress={like} /></Pressable>' },
+    { name: 'an outer with asChild, which draws nothing itself', code: '<Card asChild onPress={open}><Pressable onPress={like} /></Card>', options: [{ components: ['Card'] }] },
+    { name: 'a part of another component, with the same name as a listed one', code: `import List from './List'; <List.Card><Pressable onPress={like} /></List.Card>`, options: [{ components: ['Card'] }] },
   ],
   invalid: [
     { name: "an app's own Pressable as the outer, when the app lists it", code: `import { Pressable } from './ui'; <Pressable onPress={open}><Pressable onPress={like} /></Pressable>`, options: [{ components: ['Pressable'] }], errors: [nested()] },
@@ -138,6 +141,13 @@ jsxTester().run('no-nested-pressables', rule, {
       name: 'a pressable imported via a string export name',
       code: `import { "Pressable" as Tap } from 'react-native'; <Tap onPress={open}><Tap onPress={like} /></Tap>`,
       errors: [nested('Tap', 'Tap')],
+    },
+    { name: 'a Tamagui View in between', code: `import { View } from 'tamagui'; <Pressable onPress={open}><View><Pressable onPress={like} /></View></Pressable>`, errors: [nested()] },
+    {
+      name: 'an animated custom component listed by its own name',
+      code: `import { Card } from './ui'; const AnimatedCard = Animated.createAnimatedComponent(Card); <AnimatedCard onPress={open}><Pressable onPress={like} /></AnimatedCard>`,
+      options: [{ components: ['AnimatedCard'] }],
+      errors: [nested('Pressable', 'AnimatedCard')],
     },
   ],
 })

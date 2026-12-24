@@ -6,7 +6,7 @@
  * So VoiceOver users hear the card but can't reach the heart button on it.
  *
  * Left alone: an outer that is accessible={false}, that offers accessibilityActions, that has a spread, or that is an
- * app's own component (it may be a plain view), unless `components` lists it; an inner that is hidden or
+ * app's own component (it may be a plain view), unless `components` lists it, or that has asChild; an inner that is hidden or
  * accessible={false}; anything in between that may draw its children somewhere else, like Modal; and files that iOS
  * never uses.
  *
@@ -16,6 +16,7 @@
 const {
   COMPONENTS_SCHEMA,
   elementName,
+  isAsChild,
   isHidden,
   isInsideHidden,
   pressableVisitor,
@@ -56,8 +57,10 @@ function parentElement(node) {
 
 /** True when iOS surely treats the element, with everything inside it, as one thing. */
 function isOneElement(element, info, isOneWhenPlain) {
-  const { hasSpread, nodes, values } = readProps(element)
-  if (hasSpread || info.nativeName === ANDROID_ONLY || OTHER_WAYS_IN.some((prop) => nodes.has(prop))) return false
+  const props = readProps(element)
+  const { hasSpread, nodes, values } = props
+  if (hasSpread || isAsChild(props) || info.nativeName === ANDROID_ONLY) return false
+  if (OTHER_WAYS_IN.some((prop) => nodes.has(prop))) return false
   return isOneWhenPlain(info) && !nodes.has('accessible') ? true : values.get('accessible') === true
 }
 
@@ -100,7 +103,7 @@ module.exports = {
     if (NOT_IOS_FILE.test(context.filename)) return {}
     const components = context.options[0]?.components ?? []
     return pressableVisitor(components, (elements, resolve, { isLayout }) => {
-      const isOneWhenPlain = (info) => info.isPressable && (info.isCustom || !info.isAppOwn)
+      const isOneWhenPlain = (info) => info.isPressable && (info.isCustom || !info.isOwn)
       for (const { node, name } of elements) {
         const info = resolve(name)
         if (!info.isPressable || info.nativeName === ANDROID_ONLY || !isControl(node)) continue

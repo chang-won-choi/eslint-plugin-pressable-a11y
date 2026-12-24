@@ -121,6 +121,17 @@ jsxTester().run('pressable-name', rule, {
       name: 'a string export name import does not crash',
       code: `import { "a-b" as Foo } from './mod'; <Pressable><Foo /></Pressable>`,
     },
+    // A component that styles its text has some
+    { name: 'an icon component that is given a text style', code: '<Pressable><InitialsIcon user={user} textStyle={s} /></Pressable>' },
+    { name: 'a custom component that is given a label style', code: `${LUCIDE} <KeyCap action="close" labelStyle={s}><X /></KeyCap>`, options: [{ components: ['KeyCap'] }] },
+    // Only React Native's own Pressable and layout views are known to drop alt
+    { name: "alt on an app's own icon", code: '<Pressable><CloseIcon alt="Close" /></Pressable>' },
+    { name: "alt on an app's own Pressable", code: `import { Pressable } from './ui'; ${LUCIDE} <Pressable alt="Close"><X /></Pressable>` },
+    { name: 'a parent whose asChild is worked out at run time', code: `${LUCIDE} <Link asChild={isNative} accessibilityLabel="Close"><Pressable><X /></Pressable></Link>` },
+    { name: 'a conditional child of an asChild parent with a label', code: `${LUCIDE} <Link asChild accessibilityLabel="Close">{ready && <Pressable><X /></Pressable>}</Link>` },
+    { name: 'a Pressable made in the same file, which may name itself', code: 'function Pressable({ icon }) { return <Tap label={names[icon]} />; } <Pressable icon="save" />' },
+    { name: 'a listed Button from React Native, which says its title', code: `import { Button } from 'react-native'; <Button title="Save" onPress={save} />`, options: [{ components: ['Button'] }] },
+    { name: 'a part of another component, with the same name as a listed one', code: `import Table from './Table'; ${LUCIDE} <Table.Row><X /></Table.Row>`, options: [{ components: ['Row'] }] },
   ],
   invalid: [
     { name: "an app's own Pressable that holds only an icon", code: `import { Pressable } from './ui'; ${LUCIDE} <Pressable><X /></Pressable>`, errors: iconOnly() },
@@ -168,17 +179,6 @@ jsxTester().run('pressable-name', rule, {
     {
       name: "an app's own Pressable with className is not named by className",
       code: `import { Pressable } from './ui'; ${LUCIDE} <Pressable className="p-2"><X /></Pressable>`,
-      errors: iconOnly(),
-    },
-    {
-      name: 'a custom component with labelStyle is not named by labelStyle',
-      code: `${LUCIDE} <KeyCap labelStyle={s}><X /></KeyCap>`,
-      options: [{ components: ['KeyCap'] }],
-      errors: iconOnly('KeyCap'),
-    },
-    {
-      name: 'an icon with textStyle is not named by textStyle',
-      code: `<Pressable><CloseIcon textStyle={s} /></Pressable>`,
       errors: iconOnly(),
     },
     // (2)(3) dotted custom component renamed on import and animated
@@ -255,5 +255,20 @@ jsxTester().run('pressable-name', rule, {
       code: `import { "Pressable" as Tap } from 'react-native'; ${LUCIDE} <Tap><X /></Tap>`,
       errors: iconOnly('Tap'),
     },
+    { name: 'a Tamagui View is a layout box', code: `import { View } from 'tamagui'; ${LUCIDE} <Pressable><View><X /></View></Pressable>`, errors: iconOnly() },
+    { name: 'a class name on a part of the wrapper', code: `${LUCIDE} <KeyCap containerClassName="p-2"><X /></KeyCap>`, options: [{ components: ['KeyCap'] }], errors: iconOnly('KeyCap') },
+    {
+      name: 'a custom component listed by the name this file gives it',
+      code: `import { Button as KeyCap } from './ui'; ${LUCIDE} <KeyCap><X /></KeyCap>`,
+      options: [{ components: ['KeyCap'] }],
+      errors: iconOnly('KeyCap'),
+    },
+    {
+      name: 'an animated custom component listed by its own name',
+      code: `${LUCIDE} const AnimatedCard = Animated.createAnimatedComponent(Card); <AnimatedCard><X /></AnimatedCard>`,
+      options: [{ components: ['AnimatedCard'] }],
+      errors: iconOnly('AnimatedCard'),
+    },
+    { name: "a listed name for React Native's own Pressable, with nothing inside", code: `import { Pressable as Swatch } from 'react-native'; <Swatch onPress={pick} />`, options: [{ components: ['Swatch'] }], errors: empty('Swatch') },
   ],
 })

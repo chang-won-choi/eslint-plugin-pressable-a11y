@@ -105,6 +105,20 @@ tester.run('pressable-role', rule, {
       name: 'a string export name import does not crash',
       code: `import { "a-b" as Foo } from './mod'; <Pressable role="button"><Foo /></Pressable>`,
     },
+    // asChild may be set by an expression, and the child of a slot by a condition
+    { name: 'a parent whose asChild is worked out at run time', code: '<Link href="/a" asChild={isNative}><Pressable><Text>Go</Text></Pressable></Link>' },
+    { name: 'a conditional child of an asChild Link', code: '<Link href="/a" asChild>{ready && <Pressable><Text>Go</Text></Pressable>}</Link>' },
+    { name: 'either child of an asChild Link', code: '<Link href="/a" asChild>{big ? <Pressable><Big /></Pressable> : <Pressable><Small /></Pressable>}</Link>' },
+    { name: 'a TouchableWithoutFeedback whose conditional child views have a role', code: '<TouchableWithoutFeedback onPress={go}>{big ? <View role="button"><Big /></View> : <View role="button"><Small /></View>}</TouchableWithoutFeedback>' },
+    { name: "an app's own TouchableRow inside an asChild Link, which may pass role on", code: '<Link href="/a" asChild><TouchableRow><Text>Go</Text></TouchableRow></Link>', options: [{ components: ['TouchableRow'] }] },
+    // The two other rules already leave these alone
+    { name: 'inside a view hidden from screen readers', code: '<View aria-hidden><View><Pressable onPress={go} /></View></View>' },
+    { name: 'inside a view hidden with the two older props', code: '<View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{open && <Pressable onPress={go} />}</View>' },
+    {
+      name: "a part of another component, with the same name as a listed one",
+      code: `import { Row } from './Row'; import Table, { Skeleton } from './Table'; const a = <><Table.Row /><Skeleton.Row /></>;`,
+      options: [{ components: ['Row'] }],
+    },
   ],
   invalid: [
     { name: 'a member of React Native itself', code: `import * as RN from 'react-native'; <RN.Pressable><Text>Go</Text></RN.Pressable>`, errors: [{ messageId: 'missingRole' }] },
@@ -165,7 +179,7 @@ tester.run('pressable-role', rule, {
     },
     {
       name: 'an animated version of a component named in the options',
-      code: 'const Fade = Animated.createAnimatedComponent(UI.KeyCap); <Fade onPress={go} />',
+      code: `import * as UI from './ui'; const Fade = Animated.createAnimatedComponent(UI.KeyCap); <Fade onPress={go} />`,
       options: [{ components: ['KeyCap'] }],
       errors: [missing('Fade')],
     },
@@ -239,6 +253,40 @@ tester.run('pressable-role', rule, {
       name: 'a pressable imported via a string export name',
       code: `import { "Pressable" as Tap } from 'react-native'; <Tap onPress={go} />`,
       errors: [missing('Tap')],
+    },
+    // A name in `components` is the one written in the JSX, or the one it is exported under
+    {
+      name: 'a custom component listed by the name this file gives it',
+      code: `import { Button as KeyCap } from './ui'; <KeyCap onPress={go} />`,
+      options: [{ components: ['KeyCap'] }],
+      errors: [missing('KeyCap')],
+    },
+    {
+      name: 'a dotted custom component listed by the name this file gives it',
+      code: `import { UI as Kit } from './ui'; <Kit.KeyCap onPress={go} />`,
+      options: [{ components: ['Kit.KeyCap'] }],
+      errors: [missing('Kit.KeyCap')],
+    },
+    {
+      name: 'an animated custom component listed by its own name',
+      code: `const AnimatedCard = Animated.createAnimatedComponent(Card); <AnimatedCard onPress={go} />`,
+      options: [{ components: ['AnimatedCard'] }],
+      errors: [missing('AnimatedCard')],
+    },
+    {
+      name: 'a TouchableWithoutFeedback whose conditional child views have no role',
+      code: '<TouchableWithoutFeedback onPress={go}>{big ? <View><Big /></View> : <View><Small /></View>}</TouchableWithoutFeedback>',
+      errors: [missing('TouchableWithoutFeedback')],
+    },
+    {
+      name: 'inside a view that is only sometimes hidden',
+      code: '<View aria-hidden={closed}><Pressable onPress={go} /></View>',
+      errors: [missing('Pressable')],
+    },
+    {
+      name: 'inside a view that is not accessible itself, which does not hide what is in it',
+      code: '<View accessible={false}><Pressable onPress={go} /></View>',
+      errors: [missing('Pressable')],
     },
   ],
 })
